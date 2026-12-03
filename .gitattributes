@@ -1,0 +1,12 @@
+* text=auto eol=lf
+
+# A download of a tag from GitHub, which is what WP Pusher installs, holds only what the plugin
+# runs: the same files as the release zip (uamswp-mcp.php, includes/, admin/, README.md). Anything
+# else in the repository, now or later, stays out of it: the plugin folder is web-readable on the
+# servers for every file type but PHP, so docs/ or a skills folder would be public there.
+/* export-ignore
+/.* export-ignore
+/uamswp-mcp.php -export-ignore
+/includes -export-ignore
+/admin -export-ignore
+/README.md -export-ignore

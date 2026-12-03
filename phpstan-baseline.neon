@@ -1,0 +1,97 @@
+parameters:
+	ignoreErrors:
+		-
+			rawMessage: Function get_field not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/abilities/class-clinical.php
+
+		-
+			rawMessage: 'Call to internal function get_terms().'
+			identifier: function.internal
+			count: 1
+			path: includes/abilities/class-discovery.php
+
+		-
+			rawMessage: Function wp_register_ability not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/abilities/class-registry.php
+
+		-
+			rawMessage: Function wp_register_ability_category not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/abilities/class-registry.php
+
+		-
+			rawMessage: Function wp_get_abilities not found.
+			identifier: function.notFound
+			count: 2
+			path: includes/cli/class-command.php
+
+		-
+			rawMessage: Function wp_get_ability not found.
+			identifier: function.notFound
+			count: 2
+			path: includes/cli/class-command.php
+
+		-
+			rawMessage: Class WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler not found.
+			identifier: class.notFound
+			count: 1
+			path: includes/mcp/class-server.php
+
+		-
+			rawMessage: Class WP\MCP\Transport\HttpTransport not found.
+			identifier: class.notFound
+			count: 1
+			path: includes/mcp/class-server.php
+
+		-
+			rawMessage: Function acf_get_fields not found.
+			identifier: function.notFound
+			count: 2
+			path: includes/services/class-acf-schema.php
+
+		-
+			rawMessage: Function acf_get_validation_errors not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/services/class-acf-writer.php
+
+		-
+			rawMessage: Function acf_save_post not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/services/class-acf-writer.php
+
+		-
+			rawMessage: Function acf_validate_values not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/services/class-acf-writer.php
+
+		-
+			rawMessage: Function get_field not found.
+			identifier: function.notFound
+			count: 2
+			path: includes/services/class-acf-writer.php
+
+		-
+			rawMessage: Function get_field not found.
+			identifier: function.notFound
+			count: 1
+			path: includes/services/class-content-reader.php
+
+		-
+			rawMessage: Function get_field not found.
+			identifier: function.notFound
+			count: 4
+			path: includes/services/class-provider-gate.php
+
+		-
+			rawMessage: 'Call to internal function get_terms().'
+			identifier: function.internal
+			count: 1
+			path: includes/services/class-reference-resolver.php

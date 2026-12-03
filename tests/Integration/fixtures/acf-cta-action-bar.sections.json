@@ -1,0 +1,65 @@
+[
+    {
+        "type": "cta",
+        "fields": {
+            "cta_bar_heading": "Check 4 CTA heading",
+            "cta_bar_body": "<p>Check 4 CTA body text.</p>",
+            "cta_bar_action_type": "url",
+            "cta_bar_button_text": "Learn more",
+            "cta_bar_button_url": {
+                "title": "Check 4 link",
+                "url": "https://uamshealth.test/",
+                "target": ""
+            },
+            "cta_bar_button_description": "Learn more about UAMS Health",
+            "cta_bar_layout": "cta-bar-centered",
+            "cta_bar_size": "normal",
+            "cta_bar_background_color": "bg-auto",
+            "cta_bar_use_image": false,
+            "geo_valid": "false"
+        }
+    },
+    {
+        "type": "action-bar",
+        "fields": {
+            "action_bar_heading": "Check 4 Action Bar heading",
+            "action_bar_background_color": "bg-auto",
+            "action_bar_section": [
+                {
+                    "action_bar_section_heading": "Section 1 heading",
+                    "action_bar_section_body": "Section 1 body",
+                    "action_bar_section_button_text": "Button 1",
+                    "action_bar_section_button_url": {
+                        "title": "Section 1 link",
+                        "url": "https://uamshealth.test/section-1/",
+                        "target": ""
+                    },
+                    "action_bar_section_button_description": "Section 1 link description"
+                },
+                {
+                    "action_bar_section_heading": "Section 2 heading",
+                    "action_bar_section_body": "Section 2 body",
+                    "action_bar_section_button_text": "Button 2",
+                    "action_bar_section_button_url": {
+                        "title": "Section 2 link",
+                        "url": "https://uamshealth.test/section-2/",
+                        "target": ""
+                    },
+                    "action_bar_section_button_description": "Section 2 link description"
+                },
+                {
+                    "action_bar_section_heading": "Section 3 heading",
+                    "action_bar_section_body": "Section 3 body",
+                    "action_bar_section_button_text": "Button 3",
+                    "action_bar_section_button_url": {
+                        "title": "Section 3 link",
+                        "url": "https://uamshealth.test/section-3/",
+                        "target": ""
+                    },
+                    "action_bar_section_button_description": "Section 3 link description"
+                }
+            ],
+            "geo_valid": "false"
+        }
+    }
+]

@@ -1,0 +1,9 @@
+vendor/
+node_modules/
+.phpunit.result.cache
+.DS_Store
+*.log
+/vendor/
+/.phpunit.result.cache
+/.phpstan/
+/tests/Integration/vendor/

@@ -1,0 +1,71 @@
+# RUN_REMOTE_CI: budget kill-switch.
+# GitHub Actions minutes bill at the organization level, one pool shared by
+# every UAMS-Web repository, and only private repositories consume them. This
+# repository is private. Every job below is gated on
+# `if: vars.RUN_REMOTE_CI != 'false'`: with the variable set to `false` the jobs
+# report `skipped` and consume no runner minutes; unset, or any other value,
+# runs them as before.
+#
+# While the switch is off, the local CI runner (.claude/skills/local-ci/) is
+# the whole gate, not a fallback. Its verdict is posted on the pull request.
+name: CI
+on: [push, pull_request]
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    steps:
+      - uses: actions/checkout@v4
+      # PHP 8.4, the development PHP: config.platform.php is 8.4.1, which Pest 5's PHPUnit 13 needs.
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', tools: composer }
+      - run: composer install --no-interaction --prefer-dist
+      - run: find . -name '*.php' -not -path './vendor/*' -not -path './tests/Integration/vendor/*' -print0 | xargs -0 -n1 php -l
+      - run: composer lint
+      - run: composer stan
+      - run: composer test:unit
+  lint-floor:
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    steps:
+      - uses: actions/checkout@v4
+      # PHP 8.2, the supported floor: every shipped file must parse on it. tests/ runs only on 8.4.
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.2' }
+      - run: find . -name '*.php' -not -path './vendor/*' -not -path './tests/*' -print0 | xargs -0 -n1 php -l
+  integration:
+    runs-on: ubuntu-latest
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    # Read by tests/Integration/bootstrap.php and wp-tests-config.php.
+    env:
+      WP_TESTS_ABSPATH: /tmp/wordpress
+      WP_TESTS_DB_NAME: wp_test
+      WP_TESTS_DB_USER: root
+      WP_TESTS_DB_PASSWORD: root
+      WP_TESTS_DB_HOST: 127.0.0.1
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: wp_test }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', tools: composer, extensions: mysqli }
+      - run: composer install --no-interaction --prefer-dist
+      # The Integration suite's own Composer setup: PHPUnit 9.6, wp-phpunit, the polyfills.
+      - run: composer setup:integration
+      # WordPress core at the version wp-phpunit is locked to, so the test library matches the core it boots.
+      - run: |
+          version=$(php -r '$lock = json_decode(file_get_contents("tests/Integration/composer.lock"), true); foreach ($lock["packages-dev"] as $p) { if ($p["name"] === "wp-phpunit/wp-phpunit") { echo $p["version"]; } }')
+          test -n "$version"
+          mkdir -p "$WP_TESTS_ABSPATH"
+          curl -sSfL "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz --strip-components=1 -C "$WP_TESTS_ABSPATH"
+      # The plugin needs the MCP Adapter (public). ACF PRO, Find-a-Doc, and the theme are licensed or private,
+      # so the tests that need them skip here; run bin/run-tests.sh locally for those.
+      - run: curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip && unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
+      - run: composer test:integration

@@ -1,0 +1,83 @@
+{
+  "base": "staging",
+  "php": "8.4",
+  "chain": false,
+  "guard": {
+    "deny": [
+      "sentinel-key\\.php$",
+      "wp-config\\.php$",
+      "\\.sql(\\.gz)?$",
+      "\\.(csv|tsv|xlsx?)$",
+      "\\.env(\\.|$)",
+      "\\.pem$",
+      "\\.key$"
+    ]
+  },
+  "jobs": [
+    {
+      "name": "lint",
+      "run": "php -l",
+      "each": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/vendor/**"
+      ],
+      "always": true
+    },
+    {
+      "name": "lint-floor",
+      "run": "php -l",
+      "php": "8.2",
+      "each": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/**"
+      ],
+      "always": true
+    },
+    {
+      "name": "pint",
+      "run": "composer test:pint",
+      "paths": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/vendor/**",
+        "pint.json",
+        "composer.lock"
+      ]
+    },
+    {
+      "name": "rector",
+      "run": "composer test:refactor",
+      "paths": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/vendor/**",
+        "rector.php",
+        "composer.lock"
+      ]
+    },
+    {
+      "name": "phpstan",
+      "run": "composer stan",
+      "paths": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/vendor/**",
+        "phpstan.neon*",
+        "composer.lock"
+      ]
+    },
+    {
+      "name": "pest-unit",
+      "run": "composer test:unit",
+      "paths": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/**",
+        "phpunit.xml",
+        "composer.lock"
+      ]
+    }
+  ]
+}
