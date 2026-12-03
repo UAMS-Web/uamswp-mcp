@@ -55,6 +55,8 @@ final class Command
      * ## EXAMPLES
      *     wp uamswp-mcp run describe-site --user=bpmore
      *     wp uamswp-mcp run create-page --user=bpmore --input='{"title":"Test","dry_run":true}'
+     * @param array<mixed> $args
+     * @param array<mixed> $assoc
      */
     public function run(array $args, array $assoc): void
     {
@@ -107,6 +109,8 @@ final class Command
      *     wp uamswp-mcp diff-provider --reference=1234 --user=bpmore
      *
      * @subcommand diff-provider
+     * @param array<mixed> $args
+     * @param array<mixed> $assoc
      */
     public function diff_provider(array $args, array $assoc): void
     {
@@ -196,6 +200,8 @@ final class Command
      * : Twin provider ID.
      *
      * @subcommand compare-provider
+     * @param array<mixed> $args
+     * @param array<mixed> $assoc
      */
     public function compare_provider(array $args, array $assoc): void
     {
@@ -213,6 +219,8 @@ final class Command
      * Show recent audit rows.
      *
      * [--limit=<n>]
+     * @param array<mixed> $args
+     * @param array<mixed> $assoc
      */
     public function audit(array $args, array $assoc): void
     {

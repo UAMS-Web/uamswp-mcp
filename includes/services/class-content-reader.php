@@ -21,6 +21,7 @@ final class Content_Reader
 
     /**
      * @param  bool  $full  when true, long text fields are not truncated.
+     * @return WP_Error|array<mixed>
      */
     public static function read(int $post_id, bool $full = false): WP_Error|array
     {
@@ -62,6 +63,9 @@ final class Content_Reader
         return $record;
     }
 
+    /**
+     * @return array<mixed>
+     */
     private static function terms(\WP_Post $post): array
     {
         $out = [];
@@ -82,6 +86,9 @@ final class Content_Reader
         return $out;
     }
 
+    /**
+     * @return array<mixed>
+     */
     private static function acf_values(\WP_Post $post, bool $full): array
     {
         $out = [];
@@ -95,6 +102,9 @@ final class Content_Reader
     /**
      * Raw ACF values in a compact, reference-friendly form: terms and posts become
      * {id, title}, images {id, url, alt}, text is stripped and truncated.
+     * @param array<mixed> $field
+     * @param mixed $raw
+     * @return mixed
      */
     private static function format_value(array $field, $raw, bool $full)
     {
@@ -174,6 +184,9 @@ final class Content_Reader
         }
     }
 
+    /**
+     * @return array<mixed>|null
+     */
     public static function image(int $id): ?array
     {
         if (! $id) {
@@ -187,6 +200,9 @@ final class Content_Reader
         ];
     }
 
+    /**
+     * @return array<mixed>|string
+     */
     public static function text(string $html, bool $full = false): array|string
     {
         $t = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags($html)));
@@ -201,7 +217,10 @@ final class Content_Reader
         return $t;
     }
 
-    /** Block outline plus stripped text so the model can see structure without raw HTML. */
+    /**
+     * Block outline plus stripped text so the model can see structure without raw HTML.
+     * @return array<mixed>
+     */
     public static function content_summary(string $content, bool $full): array
     {
         $blocks = parse_blocks($content);

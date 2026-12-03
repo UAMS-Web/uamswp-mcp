@@ -24,6 +24,7 @@ final class Clinical
     /**
      * Per-type configuration. "derived" fields are computed by Find-a-Doc on save and are
      * rejected as input; "caps" name the capability family; "notes" go into descriptions.
+     * @return array<mixed>
      */
     public static function types(): array
     {
@@ -77,6 +78,9 @@ final class Clinical
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function rejected_fields(string $type): array
     {
         $t = self::types()[$type] ?? null;
@@ -87,11 +91,17 @@ final class Clinical
         return array_values(array_unique(array_merge($t['derived'], Acf_Schema::deprecated_names(['post_type' => $type]))));
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function load_bearing_slugs(string $type): array
     {
         return self::types()[$type]['slugs'] ?? [];
     }
 
+    /**
+     * @return array<mixed>
+     */
     private static function caps(string $type): array
     {
         $obj = get_post_type_object($type);
@@ -105,6 +115,9 @@ final class Clinical
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function definitions(): array
     {
         $defs = [];
@@ -199,6 +212,7 @@ final class Clinical
      * Does saving this relationship field also update the other record? Find-a-Doc's own code
      * syncs physician_locations and expertise_associated; most other relationship fields are
      * two-way through ACF Extended (acfe_bidirectional) or ACF's own bidirectional setting.
+     * @param array<mixed> $field
      */
     public static function mirrored(array $field): bool
     {
@@ -211,6 +225,9 @@ final class Clinical
         return (is_array($acfe) && ! empty($acfe['acfe_bidirectional_enabled'])) || ! empty($field['bidirectional']);
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function edge_fields(): array
     {
         return [
@@ -261,6 +278,10 @@ final class Clinical
         ];
     }
 
+    /**
+     * @param array<mixed> $in
+     * @return array<mixed>|WP_Error
+     */
     public static function write(string $type, int $post_id, array $in)
     {
         $cfg = self::types()[$type];
@@ -356,6 +377,10 @@ final class Clinical
         return $result;
     }
 
+    /**
+     * @param array<mixed> $in
+     * @return array<mixed>|WP_Error
+     */
     public static function link_content(array $in)
     {
         $resolver = new Reference_Resolver;

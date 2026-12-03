@@ -63,6 +63,9 @@ final class Gate_Page
         return 'uamswp_mcp_gate_'.$what.'_'.get_current_user_id();
     }
 
+    /**
+     * @param array<mixed> $args
+     */
     private static function page_url(array $args = []): string
     {
         return add_query_arg(array_merge(['page' => self::SLUG], $args), admin_url('tools.php'));
@@ -158,7 +161,8 @@ final class Gate_Page
     /**
      * Store the outcome for display and record it in the audit log.
      *
-     * @param  array|WP_Error  $diffs
+     * @param  array<mixed>|WP_Error  $diffs
+     * @param array<mixed> $notes
      */
     private static function finish(int $ref, $diffs, int $twin, float $seconds, array $notes = []): void
     {

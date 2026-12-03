@@ -47,6 +47,10 @@ final class Settings
         );
     }
 
+    /**
+     * @param mixed $in
+     * @return array<mixed>
+     */
     public static function sanitize($in): array
     {
         $in = is_array($in) ? $in : [];
@@ -185,6 +189,10 @@ final class Settings
 		<?php
     }
 
+    /**
+     * @param array<mixed> $cols
+     * @return array<mixed>
+     */
     public static function origin_column(array $cols): array
     {
         $cols['uamswp_mcp'] = 'MCP';

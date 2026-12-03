@@ -36,7 +36,7 @@ final class Acf_Writer
     /**
      * Create or update a post with ACF values.
      *
-     * @param  array  $args  {
+     * @param  array<mixed>  $args  {
      *
      * @type string $post_type   Required.
      * @type int $post_id     0 to create.
@@ -47,7 +47,7 @@ final class Acf_Writer
      * @type callable $after_save  Optional callback( int $post_id ) after acf_save_post.
      *                }
      *
-     * @return array|WP_Error {post_id, status, edit_url, preview_url, warnings, derived, dry_run, would_write}
+     * @return array<mixed>|WP_Error {post_id, status, edit_url, preview_url, warnings, derived, dry_run, would_write}
      */
     public function write(array $args)
     {
@@ -111,7 +111,11 @@ final class Acf_Writer
         return $guard;
     }
 
-    /** @see write() */
+    /**
+     * @see write()
+     * @param array<mixed> $args
+     * @return array<mixed>|WP_Error
+     */
     private function do_write(array $args)
     {
         $this->warnings = [];
@@ -323,7 +327,12 @@ final class Acf_Writer
         return $this->result($post_id, $definitions, array_keys($values_by_name));
     }
 
-    /** Plain post write for installs without ACF (post fields only). */
+    /**
+     * Plain post write for installs without ACF (post fields only).
+     * @param array<mixed> $post_fields
+     * @param callable|null $after_save
+     * @return array<mixed>|WP_Error
+     */
     private function write_without_acf(string $post_type, int $post_id, array $post_fields, bool $dry_run, $after_save)
     {
         if ($dry_run) {
@@ -364,6 +373,7 @@ final class Acf_Writer
      * Isolate the save: no stray request data, and $_POST['acf'] is cleared afterwards.
      * The global $post is set to the saved post, as on the admin edit screen, because some
      * Find-a-Doc handlers (the excerpt builder) read it instead of the $post_id argument.
+     * @param array<mixed> $values
      */
     private function run_save_chain(int $post_id, array $values): void
     {
@@ -383,6 +393,11 @@ final class Acf_Writer
         clean_post_cache($post_id);
     }
 
+    /**
+     * @param array<mixed> $definitions
+     * @param array<mixed> $written_names
+     * @return array<mixed>
+     */
     private function result(int $post_id, array $definitions, array $written_names): array
     {
         $post = get_post($post_id);
@@ -420,6 +435,9 @@ final class Acf_Writer
     /* ------------------------------------------------------------------ */
 
     /**
+     * @param array<mixed> $field
+     * @param mixed $value
+     * @param array<mixed> $errors
      * @return mixed|null value in $_POST['acf'] shape, or null if an error was recorded.
      */
     private function to_key_value(array $field, $value, array &$errors, string $path)
@@ -625,6 +643,12 @@ final class Acf_Writer
         }
     }
 
+    /**
+     * @param array<mixed> $sub_fields
+     * @param array<mixed> $values
+     * @param array<mixed> $errors
+     * @return array<mixed>
+     */
     private function convert_sub_fields(array $sub_fields, array $values, array &$errors, string $path): array
     {
         $by_name = [];
@@ -660,6 +684,12 @@ final class Acf_Writer
     /* Required and conditional-logic checks */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * @param array<mixed> $definitions
+     * @param array<mixed> $values_by_key
+     * @param array<mixed> $errors
+     * @param array<mixed> $skip
+     */
     private function check_required(array $definitions, array $values_by_key, array &$errors, array $skip = []): void
     {
         $by_key = [];
@@ -694,8 +724,10 @@ final class Acf_Writer
      * raw returns integers for some), and repeater or group sub-fields hidden by their own
      * conditional logic left out (the form does not submit them).
      *
-     * @param  array  $context  Top-level values by field key, for sub-field conditions.
-     * @param  array  $by_key  Top-level definitions by field key.
+     * @param array<mixed> $field
+     * @param mixed $value
+     * @param  array<mixed>  $context  Top-level values by field key, for sub-field conditions.
+     * @param  array<mixed>  $by_key  Top-level definitions by field key.
      * @return mixed
      */
     private function form_shape(array $field, $value, array $context, array $by_key)
@@ -744,7 +776,14 @@ final class Acf_Writer
         }
     }
 
-    /** Sub-fields of one repeater row or group, shaped, with hidden sub-fields left out. */
+    /**
+     * Sub-fields of one repeater row or group, shaped, with hidden sub-fields left out.
+     * @param array<mixed> $field
+     * @param array<mixed> $values
+     * @param array<mixed> $context
+     * @param array<mixed> $by_key
+     * @return array<mixed>
+     */
     private function form_shape_subs(array $field, array $values, array $context, array $by_key): array
     {
         $sub_by_key = $by_key;
@@ -779,6 +818,9 @@ final class Acf_Writer
     /**
      * Would the admin form show (and so submit) this top-level field? Its own conditional
      * logic and its enclosing tab's must both be met.
+     * @param array<mixed> $field
+     * @param array<mixed> $values
+     * @param array<mixed> $by_key
      */
     public static function visible_in_form(array $field, array $values, array $by_key): bool
     {
@@ -794,9 +836,9 @@ final class Acf_Writer
     /**
      * Evaluate ACF conditional logic (groups are OR, rules within a group are AND).
      *
-     * @param  array  $field  Field with optional conditional_logic.
-     * @param  array  $values  Sibling values keyed by field key.
-     * @param  array  $by_key  Sibling definitions keyed by key.
+     * @param  array<mixed>  $field  Field with optional conditional_logic.
+     * @param  array<mixed>  $values  Sibling values keyed by field key.
+     * @param  array<mixed>  $by_key  Sibling definitions keyed by key.
      */
     public static function conditions_met(array $field, array $values, array $by_key): bool
     {
@@ -847,6 +889,9 @@ final class Acf_Writer
         return false;
     }
 
+    /**
+     * @param mixed $v
+     */
     public static function is_empty_value($v): bool
     {
         if (in_array($v, [null, '', false], true)) {
@@ -885,6 +930,11 @@ final class Acf_Writer
     /* Helpers */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * @param array<mixed> $values_by_key
+     * @param array<mixed> $definitions
+     * @return array<mixed>
+     */
     private function keys_to_names(array $values_by_key, array $definitions): array
     {
         $names = [];
@@ -914,6 +964,9 @@ final class Acf_Writer
         return $parts !== [] ? implode('.', $parts) : $input;
     }
 
+    /**
+     * @return array<mixed>
+     */
     public function warnings(): array
     {
         return $this->warnings;

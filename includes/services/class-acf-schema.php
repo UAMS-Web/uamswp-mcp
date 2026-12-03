@@ -19,8 +19,8 @@ final class Acf_Schema
     /**
      * All top-level fields for a location, flattened across groups, keyed by name.
      *
-     * @param  array  $location  e.g. ['post_type' => 'provider'] or ['taxonomy' => 'building'].
-     * @return array<string,array>
+     * @param  array<mixed>  $location  e.g. ['post_type' => 'provider'] or ['taxonomy' => 'building'].
+     * @return array<string,array<mixed>>
      */
     public static function fields_for(array $location): array
     {
@@ -45,6 +45,8 @@ final class Acf_Schema
     /**
      * The tab a top-level field sits under, or null. ACF applies a tab's conditional logic
      * to every field under it, so a field under a hidden tab is hidden in the form too.
+     * @param array<mixed> $field
+     * @return array<mixed>|null
      */
     public static function enclosing_tab(array $field): ?array
     {
@@ -75,6 +77,7 @@ final class Acf_Schema
      * Fields marked as deprecated by their tab: ACF has no flag, so we look at the tab
      * label that precedes the field in group order.
      *
+     * @param array<mixed> $location
      * @return string[] field names under a tab whose label contains "Deprecated".
      */
     public static function deprecated_names(array $location): array
@@ -105,8 +108,9 @@ final class Acf_Schema
     /**
      * JSON Schema (object) for the writable fields of a location.
      *
-     * @param  array  $location  ACF location query.
+     * @param  array<mixed>  $location  ACF location query.
      * @param  string[]  $exclude  field names to omit (derived or deprecated).
+     * @return array<mixed>
      */
     public static function json_schema(array $location, array $exclude = []): array
     {
@@ -135,6 +139,9 @@ final class Acf_Schema
         return $schema;
     }
 
+    /**
+     * @param array<mixed> $field
+     */
     private static function is_conditional(array $field): bool
     {
         return ! empty($field['conditional_logic']) && is_array($field['conditional_logic']);
@@ -142,6 +149,8 @@ final class Acf_Schema
 
     /**
      * Map one ACF field definition to a JSON Schema fragment.
+     * @param array<mixed> $field
+     * @return array<mixed>
      */
     public static function field_schema(array $field): array
     {
@@ -400,7 +409,7 @@ final class Acf_Schema
      * max_width, max_height)? The editor's media picker checks these when an image is picked;
      * ACF does not check them again on save, so the plugin must.
      *
-     * @param  array  $field  ACF image or gallery field.
+     * @param  array<mixed>  $field  ACF image or gallery field.
      * @param  mixed  $value  Attachment ID. Anything else is left to other checks.
      * @return string|null Problem message, or null when the image fits or cannot be measured.
      */

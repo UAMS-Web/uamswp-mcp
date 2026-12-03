@@ -124,7 +124,10 @@ final class Server
         return self::$serving;
     }
 
-    /** Whether a REST request is for this server's route. */
+    /**
+     * Whether a REST request is for this server's route.
+     * @param mixed $request
+     */
     private static function ours($request): bool
     {
         return $request instanceof \WP_REST_Request && str_starts_with($request->get_route(), '/mcp/'.self::ROUTE);
@@ -132,8 +135,8 @@ final class Server
 
     /**
      * @param  mixed  $response
-     * @param  array  $handler
-     * @param  \WP_REST_Request  $request
+     * @param  array<mixed>  $handler
+     * @param  \WP_REST_Request<array<mixed>>  $request
      * @return mixed
      */
     public static function enter($response, $handler, $request)
@@ -151,8 +154,8 @@ final class Server
      * not say whether the account is not allowed or cannot edit at all.
      *
      * @param  mixed  $response
-     * @param  array  $handler
-     * @param  \WP_REST_Request  $request
+     * @param  array<mixed>  $handler
+     * @param  \WP_REST_Request<array<mixed>>  $request
      * @return mixed
      */
     public static function leave($response, $handler, $request)
