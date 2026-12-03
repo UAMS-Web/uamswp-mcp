@@ -102,8 +102,9 @@ final class Content_Reader
     /**
      * Raw ACF values in a compact, reference-friendly form: terms and posts become
      * {id, title}, images {id, url, alt}, text is stripped and truncated.
-     * @param array<mixed> $field
-     * @param mixed $raw
+     *
+     * @param  array<mixed>  $field
+     * @param  mixed  $raw
      * @return mixed
      */
     private static function format_value(array $field, $raw, bool $full)
@@ -219,6 +220,7 @@ final class Content_Reader
 
     /**
      * Block outline plus stripped text so the model can see structure without raw HTML.
+     *
      * @return array<mixed>
      */
     public static function content_summary(string $content, bool $full): array

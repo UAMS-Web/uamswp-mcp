@@ -126,7 +126,8 @@ final class Server
 
     /**
      * Whether a REST request is for this server's route.
-     * @param mixed $request
+     *
+     * @param  mixed  $request
      */
     private static function ours($request): bool
     {

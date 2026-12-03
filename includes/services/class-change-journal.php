@@ -111,8 +111,8 @@ final class Change_Journal
     /* Hooks ------------------------------------------------------------ */
 
     /**
-     * @param mixed $check
-     * @param int|string $object_id
+     * @param  mixed  $check
+     * @param  int|string  $object_id
      * @return mixed
      */
     public static function on_meta($check, $object_id)
@@ -123,8 +123,8 @@ final class Change_Journal
     }
 
     /**
-     * @param mixed $trash
-     * @param mixed $post
+     * @param  mixed  $trash
+     * @param  mixed  $post
      * @return mixed
      */
     public static function on_trash($trash, $post)
@@ -135,9 +135,9 @@ final class Change_Journal
     }
 
     /**
-     * @param mixed $check
-     * @param mixed $value
-     * @param int|string $post_id
+     * @param  mixed  $check
+     * @param  mixed  $value
+     * @param  int|string  $post_id
      * @return mixed
      */
     public static function on_acf($check, $value, $post_id)
@@ -150,9 +150,9 @@ final class Change_Journal
     }
 
     /**
-     * @param int|string $post_id
-     * @param \WP_Post $post
-     * @param bool $update
+     * @param  int|string  $post_id
+     * @param  \WP_Post  $post
+     * @param  bool  $update
      */
     public static function on_insert($post_id, $post = null, $update = false): void
     {
@@ -163,7 +163,7 @@ final class Change_Journal
     }
 
     /**
-     * @param int|string $post_id
+     * @param  int|string  $post_id
      */
     public static function touch($post_id): void
     {
@@ -262,7 +262,7 @@ final class Change_Journal
     }
 
     /**
-     * @param array<mixed> $s
+     * @param  array<mixed>  $s
      * @param  string[]  $volatile  Meta keys left out.
      * @param  bool  $as_set  Leave out blank meta rows and sort the rest by key and value, so
      *                        neither their order nor a blank row counts.
@@ -293,7 +293,8 @@ final class Change_Journal
 
     /**
      * Write a snapshot back exactly, without running save hooks.
-     * @param array<mixed> $snap
+     *
+     * @param  array<mixed>  $snap
      */
     public static function restore(int $post_id, array $snap): void
     {

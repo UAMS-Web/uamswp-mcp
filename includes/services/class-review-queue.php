@@ -103,7 +103,7 @@ final class Review_Queue
     /**
      * The live posts this call would change, or none.
      *
-     * @param array<mixed> $input
+     * @param  array<mixed>  $input
      * @return int[]
      */
     public static function live_targets(string $ability, array $input): array
@@ -159,7 +159,7 @@ final class Review_Queue
      * Without ACF loaded there are no field definitions, and Find-a-Doc's two synced fields are
      * known to Clinical::mirrored() by name alone; their linked types come from the edge table.
      *
-     * @param array<mixed> $input
+     * @param  array<mixed>  $input
      * @return int[]
      */
     private static function mirrored_targets(string $short, array $input): array
@@ -219,8 +219,8 @@ final class Review_Queue
     /**
      * Store a call for review instead of applying it.
      *
-     * @param array<mixed> $input
-     * @param array<mixed> $targets
+     * @param  array<mixed>  $input
+     * @param  array<mixed>  $targets
      * @param  mixed  $preview  The dry-run result.
      * @return array<mixed>
      */
@@ -256,8 +256,9 @@ final class Review_Queue
 
     /**
      * Record an applied call and its journal. Returns the change ID, or 0 when nothing changed.
-     * @param array<mixed> $input
-     * @param array<mixed> $journal
+     *
+     * @param  array<mixed>  $input
+     * @param  array<mixed>  $journal
      */
     public static function record_applied(string $ability, array $input, array $journal): int
     {

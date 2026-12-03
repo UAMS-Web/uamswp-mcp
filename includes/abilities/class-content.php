@@ -242,8 +242,8 @@ final class Content
      * Shared page/post writer used by the four create/update abilities and reusable for
      * KB articles (same shape, different post type).
      *
-     * @param array<mixed> $in
-     * @param array<mixed> $extra_post
+     * @param  array<mixed>  $in
+     * @param  array<mixed>  $extra_post
      * @return array<mixed>|WP_Error
      */
     public static function write(string $type, int $post_id, array $in, array $extra_post = [])
@@ -414,7 +414,7 @@ final class Content
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function set_status(array $in)

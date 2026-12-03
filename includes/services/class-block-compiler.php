@@ -87,6 +87,7 @@ final class Block_Compiler
 
     /**
      * Names of ACF blocks registered on this site (without the acf/ prefix).
+     *
      * @return array<mixed>
      */
     public static function acf_block_names(): array
@@ -154,8 +155,8 @@ final class Block_Compiler
     /**
      * @phpstan-impure
      *
-     * @param mixed $section
-     * @param array<mixed>|bool $allowed
+     * @param  mixed  $section
+     * @param  array<mixed>|bool  $allowed
      * @return array<mixed>[]|null parsed blocks or null on error.
      */
     private function compile_section($section, string $path, $allowed): ?array
@@ -223,7 +224,7 @@ final class Block_Compiler
     }
 
     /**
-     * @param array<mixed>|bool $allowed
+     * @param  array<mixed>|bool  $allowed
      */
     private function block_allowed(string $name, $allowed, string $path): bool
     {
@@ -241,8 +242,9 @@ final class Block_Compiler
 
     /**
      * Build a parsed acf/<name> block from field values keyed by field name.
-     * @param array<mixed> $fields_by_name
-     * @param array<mixed>|bool $allowed
+     *
+     * @param  array<mixed>  $fields_by_name
+     * @param  array<mixed>|bool  $allowed
      * @return array<mixed>|null
      */
     private function acf_block(string $short, array $fields_by_name, $allowed, string $path): ?array
@@ -427,7 +429,8 @@ final class Block_Compiler
 
     /**
      * A repeater's row count against its min and max, or null when it fits.
-     * @param array<mixed> $def
+     *
+     * @param  array<mixed>  $def
      */
     private static function row_count_problem(array $def, int $count): ?string
     {
@@ -449,8 +452,9 @@ final class Block_Compiler
     /**
      * Keys inside a group or repeater row that the field does not have. The writer would drop
      * them without a word (side_image_position sent inside side_image was lost that way).
-     * @param array<mixed> $subs
-     * @param array<mixed> $value
+     *
+     * @param  array<mixed>  $subs
+     * @param  array<mixed>  $value
      */
     private function unknown_sub_fields(array $subs, array $value, string $where): void
     {
@@ -465,9 +469,10 @@ final class Block_Compiler
     /**
      * ACF block data uses the post-meta layout: repeater rows flatten to name_{i}_{sub},
      * groups to name_{sub}, and every value is paired with _name => field_key.
-     * @param array<mixed> $data
-     * @param array<mixed> $field
-     * @param mixed $value
+     *
+     * @param  array<mixed>  $data
+     * @param  array<mixed>  $field
+     * @param  mixed  $value
      */
     private function flatten_into(array &$data, array $field, string $prefix, $value, string $path): void
     {
@@ -628,7 +633,7 @@ final class Block_Compiler
     /* ------------------------------------------------------------------ */
 
     /**
-     * @param array<mixed>|bool $allowed
+     * @param  array<mixed>|bool  $allowed
      * @return array<mixed>
      */
     private function prose_blocks(string $markdown, $allowed, string $path): array
@@ -751,7 +756,7 @@ final class Block_Compiler
     }
 
     /**
-     * @param array<mixed> $attrs
+     * @param  array<mixed>  $attrs
      * @return array<mixed>
      */
     public static function block(string $name, array $attrs, string $html): array

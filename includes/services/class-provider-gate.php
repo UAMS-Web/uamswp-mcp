@@ -102,7 +102,7 @@ final class Provider_Gate
     /**
      * Save the twin as a draft through the writer, as the current user.
      *
-     * @param array<mixed> $input
+     * @param  array<mixed>  $input
      * @return int|WP_Error Twin post ID.
      */
     public function write_twin(int $ref, array $input)
@@ -438,7 +438,8 @@ final class Provider_Gate
 
     /**
      * Custom-table columns hold lists as JSON (or serialized PHP); decode them for comparing.
-     * @param mixed $v
+     *
+     * @param  mixed  $v
      * @return mixed
      */
     private static function decode_list($v)
@@ -454,7 +455,8 @@ final class Provider_Gate
 
     /**
      * A field whose value is post IDs (relationship or post object).
-     * @param array<mixed> $field
+     *
+     * @param  array<mixed>  $field
      */
     private static function is_post_ref(array $field): bool
     {
@@ -489,8 +491,9 @@ final class Provider_Gate
 
     /**
      * Convert a raw (key-keyed) ACF value back to the name-keyed writer input shape.
-     * @param array<mixed> $field
-     * @param mixed $v
+     *
+     * @param  array<mixed>  $field
+     * @param  mixed  $v
      * @return mixed
      */
     private function raw_to_names(array $field, $v)
@@ -535,9 +538,10 @@ final class Provider_Gate
 
     /**
      * Is a sub-field shown in the form, given its siblings? Hidden sub-fields are not submitted.
-     * @param array<mixed> $sub
-     * @param array<mixed> $siblings
-     * @param array<mixed> $sub_fields
+     *
+     * @param  array<mixed>  $sub
+     * @param  array<mixed>  $siblings
+     * @param  array<mixed>  $sub_fields
      */
     private function sub_visible(array $sub, array $siblings, array $sub_fields): bool
     {
@@ -551,8 +555,9 @@ final class Provider_Gate
 
     /**
      * A raw sub-field value worth sending to the writer: not empty, and not bound to a missing taxonomy.
-     * @param array<mixed> $field
-     * @param mixed $v
+     *
+     * @param  array<mixed>  $field
+     * @param  mixed  $v
      */
     private function usable_raw(array $field, $v): bool
     {
@@ -573,7 +578,7 @@ final class Provider_Gate
     }
 
     /**
-     * @param mixed $v
+     * @param  mixed  $v
      * @return mixed
      */
     private function normalize($v)
@@ -596,7 +601,7 @@ final class Provider_Gate
     }
 
     /**
-     * @param mixed $v
+     * @param  mixed  $v
      */
     private function short($v): string
     {

@@ -48,7 +48,7 @@ final class Settings
     }
 
     /**
-     * @param mixed $in
+     * @param  mixed  $in
      * @return array<mixed>
      */
     public static function sanitize($in): array
@@ -190,7 +190,7 @@ final class Settings
     }
 
     /**
-     * @param array<mixed> $cols
+     * @param  array<mixed>  $cols
      * @return array<mixed>
      */
     public static function origin_column(array $cols): array

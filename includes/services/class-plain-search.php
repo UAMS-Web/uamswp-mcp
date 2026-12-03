@@ -45,7 +45,8 @@ final class Plain_Search
 
     /**
      * WP_Query / get_posts() arguments, marked for WordPress's own search.
-     * @param array<mixed> $args
+     *
+     * @param  array<mixed>  $args
      * @return array<mixed>
      */
     public static function args(array $args): array

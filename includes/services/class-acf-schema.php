@@ -45,7 +45,8 @@ final class Acf_Schema
     /**
      * The tab a top-level field sits under, or null. ACF applies a tab's conditional logic
      * to every field under it, so a field under a hidden tab is hidden in the form too.
-     * @param array<mixed> $field
+     *
+     * @param  array<mixed>  $field
      * @return array<mixed>|null
      */
     public static function enclosing_tab(array $field): ?array
@@ -77,7 +78,7 @@ final class Acf_Schema
      * Fields marked as deprecated by their tab: ACF has no flag, so we look at the tab
      * label that precedes the field in group order.
      *
-     * @param array<mixed> $location
+     * @param  array<mixed>  $location
      * @return string[] field names under a tab whose label contains "Deprecated".
      */
     public static function deprecated_names(array $location): array
@@ -140,7 +141,7 @@ final class Acf_Schema
     }
 
     /**
-     * @param array<mixed> $field
+     * @param  array<mixed>  $field
      */
     private static function is_conditional(array $field): bool
     {
@@ -149,7 +150,8 @@ final class Acf_Schema
 
     /**
      * Map one ACF field definition to a JSON Schema fragment.
-     * @param array<mixed> $field
+     *
+     * @param  array<mixed>  $field
      * @return array<mixed>
      */
     public static function field_schema(array $field): array

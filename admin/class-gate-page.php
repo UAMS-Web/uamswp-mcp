@@ -64,7 +64,7 @@ final class Gate_Page
     }
 
     /**
-     * @param array<mixed> $args
+     * @param  array<mixed>  $args
      */
     private static function page_url(array $args = []): string
     {
@@ -162,7 +162,7 @@ final class Gate_Page
      * Store the outcome for display and record it in the audit log.
      *
      * @param  array<mixed>|WP_Error  $diffs
-     * @param array<mixed> $notes
+     * @param  array<mixed>  $notes
      */
     private static function finish(int $ref, $diffs, int $twin, float $seconds, array $notes = []): void
     {

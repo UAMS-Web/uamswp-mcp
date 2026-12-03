@@ -286,7 +286,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return WP_Error|array<mixed>
      */
     public static function get_schema(array $in): WP_Error|array
@@ -349,7 +349,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $logic
+     * @param  array<mixed>  $logic
      * @return array<mixed>
      */
     private static function describe_conditions(array $logic): array
@@ -413,7 +413,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function list_terms(array $in)
@@ -451,7 +451,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return WP_Error|array<mixed>
      */
     public static function search_content(array $in): WP_Error|array
@@ -513,7 +513,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return WP_Error|array<mixed>
      */
     public static function get_content(array $in): WP_Error|array
@@ -522,7 +522,7 @@ final class Discovery
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>
      */
     public static function resolve_reference(array $in): array

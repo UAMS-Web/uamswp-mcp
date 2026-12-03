@@ -79,7 +79,8 @@ final class Audit_Log
      * 7.1 reports these through wp_ability_invoked; 7.0 (uamshealth.com production) has no such
      * hook, so the permission check and the MCP result filter call this. Once per ability per
      * request, so a call is never logged twice.
-     * @param array<mixed> $input
+     *
+     * @param  array<mixed>  $input
      */
     public static function refused(string $ability, array $input, \WP_Error $why): void
     {
@@ -92,7 +93,7 @@ final class Audit_Log
 
     /**
      * @param  string|\WP_Ability  $ability
-     * @param mixed $input
+     * @param  mixed  $input
      */
     public static function on_invoked($ability, $input = null): void
     {
@@ -115,8 +116,8 @@ final class Audit_Log
      * @param  mixed  $result  array or WP_Error.
      */
     /**
-     * @param array<mixed> $input
-     * @param mixed $result
+     * @param  array<mixed>  $input
+     * @param  mixed  $result
      * @param  string  $note  Message for a call that did not fail, such as "Change #4." on a review
      *                        action (#69). Never input text: IDs and fixed words only.
      */
@@ -177,7 +178,7 @@ final class Audit_Log
     }
 
     /**
-     * @param mixed $input
+     * @param  mixed  $input
      */
     private static function insert(string $ability, $input, string $outcome, string $message, int $ms, int $post_id = 0): void
     {
@@ -201,7 +202,7 @@ final class Audit_Log
     }
 
     /**
-     * @param array<mixed> $input
+     * @param  array<mixed>  $input
      */
     private static function hash(array $input): string
     {
@@ -209,7 +210,7 @@ final class Audit_Log
     }
 
     /**
-     * @param array<mixed> $input
+     * @param  array<mixed>  $input
      */
     private static function field_names(array $input): string
     {
@@ -244,6 +245,7 @@ final class Audit_Log
 
     /**
      * Recent rows for the admin screen and the list-audit ability.
+     *
      * @return array<mixed>
      */
     public static function recent(int $limit = 100, int $user_id = 0): array

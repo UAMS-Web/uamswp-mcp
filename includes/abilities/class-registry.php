@@ -65,6 +65,7 @@ final class Registry
     /**
      * Which categories are live on this install: the integration must be active and
      * the category must not be disabled in settings.
+     *
      * @return array<mixed>
      */
     public static function active_categories(): array
@@ -117,7 +118,8 @@ final class Registry
      * Why the current user may not run ability $name with $input, in words for them, or null when
      * they may (#71). The plugin's user policy (allowlist, else administrators) applies on every
      * path that runs an ability, not only the MCP transport; then the ability's own check.
-     * @param array<mixed> $input
+     *
+     * @param  array<mixed>  $input
      */
     public static function refusal(string $name, array $input): ?string
     {
@@ -135,7 +137,8 @@ final class Registry
     /**
      * The reason an ability's own check refused: about the record named by post_id when the user
      * may read it, and nothing about a record they may not (it might not even exist for them).
-     * @param array<mixed> $input
+     *
+     * @param  array<mixed>  $input
      */
     private static function record_refusal(array $input): string
     {
@@ -160,6 +163,7 @@ final class Registry
 
     /**
      * Full ability names registered on this request, for the MCP server tool list.
+     *
      * @return array<mixed>
      */
     public static function registered_names(): array
@@ -173,7 +177,8 @@ final class Registry
      * $def keys: label, description, input (JSON schema object properties), required (array),
      * output (JSON schema), permission (callable), execute (callable), readonly (bool),
      * destructive (bool), idempotent (bool), write (bool, counts against the write limit).
-     * @param array<mixed> $def
+     *
+     * @param  array<mixed>  $def
      */
     private static function register(string $short_name, string $category, array $def): void
     {

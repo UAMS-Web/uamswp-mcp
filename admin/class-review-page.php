@@ -113,7 +113,7 @@ final class Review_Page
     }
 
     /**
-     * @param int|string $user_id
+     * @param  int|string  $user_id
      */
     private static function who($user_id): string
     {
@@ -137,7 +137,8 @@ final class Review_Page
 
     /**
      * What the held call asks for, field by field, with the current value where there is one.
-     * @param array<mixed> $row
+     *
+     * @param  array<mixed>  $row
      */
     private static function proposal(array $row): string
     {

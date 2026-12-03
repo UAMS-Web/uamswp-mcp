@@ -222,7 +222,7 @@ final class People
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function write(int $post_id, array $in)

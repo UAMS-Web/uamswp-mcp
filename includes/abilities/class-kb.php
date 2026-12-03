@@ -183,7 +183,7 @@ final class Kb
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function write(int $post_id, array $in)
@@ -246,7 +246,7 @@ final class Kb
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return WP_Error|array<mixed>
      */
     public static function search(array $in): WP_Error|array
@@ -296,7 +296,7 @@ final class Kb
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function create_topic(array $in)
@@ -368,7 +368,7 @@ final class Kb
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>|WP_Error
      */
     public static function create_faq(array $in)
@@ -428,7 +428,7 @@ final class Kb
     }
 
     /**
-     * @param array<mixed> $in
+     * @param  array<mixed>  $in
      * @return array<mixed>
      */
     public static function feedback_summary(array $in): array

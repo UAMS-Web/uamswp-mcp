@@ -137,7 +137,8 @@ final class Reference_Resolver
     /**
      * Attachment by ID or by a URL already in the media library. Remote URLs must be
      * sideloaded first through media-from-url, so that alt text is supplied deliberately.
-     * @param mixed $ref
+     *
+     * @param  mixed  $ref
      */
     public function attachment($ref): int|WP_Error
     {
@@ -158,7 +159,7 @@ final class Reference_Resolver
     }
 
     /**
-     * @param mixed $ref
+     * @param  mixed  $ref
      */
     public function user($ref): int|WP_Error
     {
