@@ -84,6 +84,14 @@
         "phpunit.xml",
         "composer.lock"
       ]
+    },
+    {
+      "name": "changed-tests",
+      "run": "node .claude/skills/pest-testing/scripts/changed-tests-against-base.mjs --base origin/main --tests tests/Unit --tests tests/Support",
+      "paths": [
+        "tests/Unit/**",
+        "tests/Support/**"
+      ]
     }
   ]
 }

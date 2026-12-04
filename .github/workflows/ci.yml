@@ -69,3 +69,19 @@ jobs:
       # so the tests that need them skip here; run bin/run-tests.sh locally for those.
       - run: curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip && unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
       - run: composer test:integration
+  changed-tests:
+    # Reports how a pull request's changed test files fare against the base branch's source.
+    # It never judges the result; only a comparison that could not run fails the job.
+    name: Changed tests against base
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.4', tools: composer }
+      # Unit tests only: the Integration suite needs WordPress. The script installs its own dependencies.
+      - run: node .claude/skills/pest-testing/scripts/changed-tests-against-base.mjs --tests tests/Unit --tests tests/Support
