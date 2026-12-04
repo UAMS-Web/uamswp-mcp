@@ -23,7 +23,7 @@ Each tool is a WordPress ability named `uamswp/<name>`; MCP clients see it as `u
 | --- | --- |
 | `create-page`, `update-page` | Create a draft page, or change the supplied parts of one. |
 | `create-post`, `update-post` | The same for posts, with categories, tags and an external link. |
-| `media-from-url` | Add an image or document to the media library (files reported as over 20 MB are refused; alt text required unless `decorative`). |
+| `media-from-url` | Add an image or document to the media library (files over 20 MB are refused; alt text required unless `decorative`). |
 | `set-status` | Move content between draft, pending, publish and private. Publishing and private need `confirm: true`. |
 | `trash-content` | Move a post to the trash; needs `confirm: true`. |
 

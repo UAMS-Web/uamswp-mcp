@@ -52,6 +52,14 @@ final class Media
             return $tmp;
         }
 
+        // The HEAD request can fail or report no length, or the wrong one, so the limit
+        // is checked again against the downloaded file.
+        if (filesize($tmp) > self::MAX_BYTES) {
+            wp_delete_file($tmp);
+
+            return new WP_Error('uamswp_too_large', 'File exceeds 20 MB.');
+        }
+
         $file = [
             'name' => sanitize_file_name(basename(wp_parse_url($url, PHP_URL_PATH) ?: 'upload')),
             'tmp_name' => $tmp,
@@ -99,3 +107,5 @@ final class Media
         ];
     }
 }
+
+// cspell:ignore filesize sideload sideloading
