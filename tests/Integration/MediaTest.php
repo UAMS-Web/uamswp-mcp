@@ -291,6 +291,54 @@ final class MediaTest extends IntegrationTestCase {
 	}
 
 	/**
+	 * Sizes of a download whose responses carry no content-length, and whether
+	 * the downloaded file is within the limit.
+	 *
+	 * @return array<string, array{0: int, 1: bool}>
+	 */
+	public function sizes_without_a_length(): array {
+		return array(
+			'at the limit'       => array( Media::MAX_BYTES, true ),
+			'one byte over it'   => array( Media::MAX_BYTES + 1, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider sizes_without_a_length
+	 */
+	public function test_checks_the_downloaded_file_when_no_content_length_is_sent( int $size, bool $within ): void {
+		self::login();
+		$temp  = null;
+		$serve = self::serve( '', null, '' );
+
+		list( $out ) = $this->from_url(
+			array(
+				'url' => 'https://example.com/big.dat',
+				'alt' => 'Big',
+			),
+			static function ( string $method, array $request, string $url ) use ( $serve, $size, &$temp ) {
+				$response = $serve( $method, $request, $url );
+				unset( $response['headers']['content-length'] );
+
+				if ( 'GET' === $method ) {
+					$temp   = $request['filename'];
+					$handle = fopen( $temp, 'wb' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+					ftruncate( $handle, $size );
+					fclose( $handle ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+				}
+
+				return $response;
+			}
+		);
+
+		// A .dat file is not an allowed type, so one within the limit reaches the sideload and is refused there.
+		$this->assertInstanceOf( WP_Error::class, $out );
+		$this->assertSame( $within ? 'upload_error' : 'uamswp_too_large', $out->get_error_code() );
+		$this->assertIsString( $temp );
+		$this->assertFileDoesNotExist( (string) $temp );
+	}
+
+	/**
 	 * No content type, so download_url() keeps the temp file name the GET was
 	 * given; WordPress leaves a refused sideload's file in place, so only
 	 * Media::from_url() deletes it.
