@@ -24,7 +24,9 @@ final class Change_Journal
 {
     private static bool $active = false;
 
-    /** @var array<int,array> post ID => snapshot taken before the first change */
+    /**
+     * @var array<int,array<mixed>> post ID => snapshot taken before the first change
+     */
     private static array $before = [];
 
     /** @var int[] posts created during the call */
@@ -84,7 +86,7 @@ final class Change_Journal
      * Stop listening and return what was recorded, with whether ACF Custom Database Tables was
      * writing its tables (see Review_Queue::undo_blocked()).
      *
-     * @return array{before: array<int,array>, created: int[], after: array<int,string>, custom_tables: bool}
+     * @return array{before: array<int,array<mixed>>, created: int[], after: array<int,string>, custom_tables: bool}
      */
     public static function finish(): array
     {
@@ -108,7 +110,11 @@ final class Change_Journal
 
     /* Hooks ------------------------------------------------------------ */
 
-    /** @param mixed $check */
+    /**
+     * @param  mixed  $check
+     * @param  int|string  $object_id
+     * @return mixed
+     */
     public static function on_meta($check, $object_id)
     {
         self::touch((int) $object_id);
@@ -116,7 +122,11 @@ final class Change_Journal
         return $check;
     }
 
-    /** @param mixed $trash */
+    /**
+     * @param  mixed  $trash
+     * @param  mixed  $post
+     * @return mixed
+     */
     public static function on_trash($trash, $post)
     {
         self::touch($post instanceof \WP_Post ? $post->ID : (int) $post);
@@ -124,7 +134,12 @@ final class Change_Journal
         return $trash;
     }
 
-    /** @param mixed $check */
+    /**
+     * @param  mixed  $check
+     * @param  mixed  $value
+     * @param  int|string  $post_id
+     * @return mixed
+     */
     public static function on_acf($check, $value, $post_id)
     {
         if (is_numeric($post_id)) {
@@ -134,7 +149,11 @@ final class Change_Journal
         return $check;
     }
 
-    /** @param \WP_Post $post */
+    /**
+     * @param  int|string  $post_id
+     * @param  \WP_Post  $post
+     * @param  bool  $update
+     */
     public static function on_insert($post_id, $post = null, $update = false): void
     {
         // Revisions are WordPress's own history of the change; undo leaves them.
@@ -143,6 +162,9 @@ final class Change_Journal
         }
     }
 
+    /**
+     * @param  int|string  $post_id
+     */
     public static function touch($post_id): void
     {
         $post_id = (int) $post_id;
@@ -179,7 +201,9 @@ final class Change_Journal
         return $cache[$blog];
     }
 
-    /** @return array{post: array|null, meta: array, terms: array, tables: array} */
+    /**
+     * @return array{post: array<mixed>|null, meta: array<mixed>, terms: array<mixed>, tables: array<mixed>}
+     */
     public static function snapshot(int $post_id): array
     {
         global $wpdb;
@@ -238,6 +262,7 @@ final class Change_Journal
     }
 
     /**
+     * @param  array<mixed>  $s
      * @param  string[]  $volatile  Meta keys left out.
      * @param  bool  $as_set  Leave out blank meta rows and sort the rest by key and value, so
      *                        neither their order nor a blank row counts.
@@ -266,7 +291,11 @@ final class Change_Journal
         return md5((string) wp_json_encode($s));
     }
 
-    /** Write a snapshot back exactly, without running save hooks. */
+    /**
+     * Write a snapshot back exactly, without running save hooks.
+     *
+     * @param  array<mixed>  $snap
+     */
     public static function restore(int $post_id, array $snap): void
     {
         global $wpdb;
