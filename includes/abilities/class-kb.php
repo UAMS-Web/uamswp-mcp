@@ -36,6 +36,9 @@ final class Kb
         return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt_tag') : 'kbtag';
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function definitions(): array
     {
         $type = self::article_type();
@@ -179,6 +182,10 @@ final class Kb
         ];
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function write(int $post_id, array $in)
     {
         $type = self::article_type();
@@ -238,6 +245,10 @@ final class Kb
         return Content_Reader::read($id);
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return WP_Error|array<mixed>
+     */
     public static function search(array $in): WP_Error|array
     {
         $args = [
@@ -284,6 +295,10 @@ final class Kb
         return Discovery::search_content($args);
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function create_topic(array $in)
     {
         $tax = self::topic_tax();
@@ -352,6 +367,10 @@ final class Kb
         ];
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function create_faq(array $in)
     {
         if (! post_type_exists('mkb_faq')) {
@@ -408,6 +427,10 @@ final class Kb
         return Content_Reader::read((int) $id);
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>
+     */
     public static function feedback_summary(array $in): array
     {
         $q = new \WP_Query(
