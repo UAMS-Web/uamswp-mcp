@@ -536,4 +536,4 @@ final class MediaTest extends IntegrationTestCase {
 	}
 }
 
-// cspell:ignore nohead
+// cspell:ignore nohead fopen ftruncate fclose sideload Ghostscript initialise killable

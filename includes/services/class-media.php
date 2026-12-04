@@ -107,3 +107,5 @@ final class Media
         ];
     }
 }
+
+// cspell:ignore filesize sideload sideloading
