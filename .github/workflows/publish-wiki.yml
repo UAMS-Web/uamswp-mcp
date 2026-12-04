@@ -1,0 +1,40 @@
+name: Publish wiki
+
+# Publishes docs/wiki/ to the repository's wiki. The pages are edited in docs/wiki/ through pull
+# requests: each publish replaces every page in the wiki with the folder's contents and force-pushes,
+# so an edit made in the browser is lost at the next publish. See the github-wiki skill for the
+# action's behavior at the pinned commit.
+#
+# It runs on a published release only when the `PUBLISH_WIKI_ENABLED` repository variable is `true`,
+# so a private repository bills no minutes while the variable is unset. A manual run from the Actions
+# tab always publishes.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: publish-wiki
+  cancel-in-progress: true
+
+# Nothing at the workflow level; the one job states the scope it needs.
+permissions: {}
+
+jobs:
+  publish-wiki:
+    name: Publish wiki
+    if: github.event_name == 'workflow_dispatch' || vars.PUBLISH_WIKI_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      # Pushing to the wiki's git repository
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Pinned to the commit of v5.0.6.
+      - uses: Andrew-Chen-Wang/github-wiki-action@1bbb4280446f9630e8e21a18012cbacf3b0f992e # v5.0.6
+        with:
+          path: docs/wiki
+          disable-empty-commits: true
