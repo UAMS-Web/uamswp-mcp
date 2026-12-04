@@ -79,6 +79,8 @@ final class Audit_Log
      * 7.1 reports these through wp_ability_invoked; 7.0 (uamshealth.com production) has no such
      * hook, so the permission check and the MCP result filter call this. Once per ability per
      * request, so a call is never logged twice.
+     *
+     * @param  array<mixed>  $input
      */
     public static function refused(string $ability, array $input, \WP_Error $why): void
     {
@@ -91,6 +93,7 @@ final class Audit_Log
 
     /**
      * @param  string|\WP_Ability  $ability
+     * @param  mixed  $input
      */
     public static function on_invoked($ability, $input = null): void
     {
@@ -113,6 +116,8 @@ final class Audit_Log
      * @param  mixed  $result  array or WP_Error.
      */
     /**
+     * @param  array<mixed>  $input
+     * @param  mixed  $result
      * @param  string  $note  Message for a call that did not fail, such as "Change #4." on a review
      *                        action (#69). Never input text: IDs and fixed words only.
      */
@@ -172,6 +177,9 @@ final class Audit_Log
         }
     }
 
+    /**
+     * @param  mixed  $input
+     */
     private static function insert(string $ability, $input, string $outcome, string $message, int $ms, int $post_id = 0): void
     {
         global $wpdb;
@@ -193,11 +201,17 @@ final class Audit_Log
         );
     }
 
+    /**
+     * @param  array<mixed>  $input
+     */
     private static function hash(array $input): string
     {
         return sha1(wp_json_encode($input));
     }
 
+    /**
+     * @param  array<mixed>  $input
+     */
     private static function field_names(array $input): string
     {
         $names = array_keys($input);
@@ -229,7 +243,11 @@ final class Audit_Log
         $wpdb->query($wpdb->prepare('DELETE FROM '.self::table().' WHERE created_at < %s', gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS))); // phpcs:ignore WordPress.DB
     }
 
-    /** Recent rows for the admin screen and the list-audit ability. */
+    /**
+     * Recent rows for the admin screen and the list-audit ability.
+     *
+     * @return array<mixed>
+     */
     public static function recent(int $limit = 100, int $user_id = 0): array
     {
         global $wpdb;
