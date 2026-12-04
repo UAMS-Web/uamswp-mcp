@@ -23,7 +23,7 @@
     },
     {
       "name": "synced-files",
-      "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs",
+      "run": "node .claude/skills/synced-files/scripts/check-synced-files.mjs && node .claude/skills/synced-files/scripts/check-workflow-copies.mjs",
       "always": true,
       "requires": ["bin:node"]
     },
