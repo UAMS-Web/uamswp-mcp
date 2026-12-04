@@ -3,12 +3,11 @@
 <!-- uams-claude-skills:begin -->
 ## Branches and environments
 
-Every change starts as an issue, is built on a branch linked to that issue, and reaches production through `staging`, then `main`. This section covers that path and what each pull request's test plan has to cover.
+Every change starts as an issue, is built on a branch linked to that issue, and reaches production through a pull request to `main`. This section covers that path and what each pull request's test plan has to cover.
 
 | Branch | Role | Where its test plan runs |
 | --- | --- | --- |
-| `staging` | Pre-production | The local environment, before the pull request merges; its checks on the staging environment follow the deploy, under `## Follow-up` |
-| `main` | Default branch, production | No test plan: it is reached through the release pull request |
+| `main` | Default branch, production | The local environment, before the pull request merges |
 
 ## From issue to merge
 
@@ -20,14 +19,13 @@ Every change starts as an issue, is built on a branch linked to that issue, and 
    ```
 
    The link shows the branch, and later its pull requests, on the issue.
-3. **Open a pull request from the branch to `staging`.** It carries the full description: what changed, why, and how it was verified. Its test plan holds what can be checked before it merges, run on the local environment, and its boxes are checked before review. The checks on the staging environment go under `## Follow-up` and are run once the change is deployed there.
-4. **Release.** `staging` reaches `main` through its own pull request, from `staging` to `main`.
+3. **Open a pull request from the branch to `main`.** It carries the full description: what changed, why, and how it was verified. Its test plan is run on the local environment, and its boxes are checked before review.
 
 ## Test plans
 
 Every pull request ends with a `## Test plan` checklist. Its first line names the environment it was run on, and every item is something a reviewer can check there:
 
-- **Pull request to `staging`:** "Run on the local environment before the merge. Checks on the staging environment go under `## Follow-up`, once this branch is deployed there." The plan holds what can be checked before the merge, as for any pull request. The checks that matter on a shared site (real content, real user roles, production-matching settings) go under `## Follow-up` as unchecked items, and whoever runs them there checks the boxes once the change is deployed.
+- **Pull request to `main`:** "Run on the local environment." Items are things you checked yourself there: a page, a role, a save, a command. Check a box only for a check you actually ran.
 
 The [pull request template](.github/pull_request_template.md) fills in the skeleton when a pull request is opened on GitHub.
 

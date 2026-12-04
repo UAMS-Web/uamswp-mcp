@@ -16,7 +16,7 @@
   Closing multiple issues? Repeat the keyword: `Closes #1, Closes #2.` A comma-separated
   list links only the FIRST issue.
 
-  Pull requests from an issue's branch go to `staging`. See CONTRIBUTING.md for the flow and for which environment each test plan covers.
+  Pull requests from an issue's branch go to `main`. See CONTRIBUTING.md for the flow and for which environment each test plan covers.
 -->
 
 Closes #
@@ -53,7 +53,7 @@ Closes #
 
 <!--
   Mandatory, and always last. First line: the environment this plan was run on.
-    To `staging`: Run on the local environment before the merge. Checks on the staging environment go under `## Follow-up`, once this branch is deployed there.
+    To `main`: Run on the local environment.
   `- [x]` = verified here; `- [ ]` = deferred to CI or review. A check that needs another environment goes under `## Follow-up`. Name the
   command, URL, or observation. Check a box only for a check you actually ran.
 -->
