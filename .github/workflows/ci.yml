@@ -17,7 +17,7 @@ jobs:
     if: vars.RUN_REMOTE_CI != 'false'
     steps:
       - uses: actions/checkout@v4
-      # PHP 8.4, the development PHP: config.platform.php is 8.4.1, which Pest 5's PHPUnit 13 needs.
+      # PHP 8.4, the development PHP: config.platform.php is 8.4.27, and 8.4.1 or newer is what Pest 5's PHPUnit 13 needs.
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.4', tools: composer }
       - run: composer install --no-interaction --prefer-dist

@@ -10,6 +10,7 @@
 # `phpcs` and `phpversion` are the tool and the PHP function the same ci-reusable.yml names (the phpcs job and
 # its inputs, the coverage steps), and `strtolower` is the PHP function inside the Pest mutator name
 # `UnwrapStrtolower` that the pcov-setup skill quotes (UAMS-Web/uams-claude-skills#839).
+ABSPATH
 ampcode
 cntrl
 frontmatter
@@ -18,6 +19,7 @@ laravel
 Livewire
 multisite
 Packagist
+Passmore
 PCOV
 phpcs
 phpstan
@@ -27,5 +29,7 @@ sprintf
 Statamic
 strtolower
 UAMS
+uamshealth
+UAMSWP
 wcag
 worktrees

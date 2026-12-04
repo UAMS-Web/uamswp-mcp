@@ -43,7 +43,12 @@ final class Plain_Search
         return array_values(array_diff(get_post_stati(['internal' => false]), ['acf-disabled']));
     }
 
-    /** WP_Query / get_posts() arguments, marked for WordPress's own search. */
+    /**
+     * WP_Query / get_posts() arguments, marked for WordPress's own search.
+     *
+     * @param  array<mixed>  $args
+     * @return array<mixed>
+     */
     public static function args(array $args): array
     {
         $args['suppress_filters'] = true;
@@ -55,6 +60,7 @@ final class Plain_Search
     /**
      * @param  bool  $ok
      * @param  mixed  $query
+     * @return mixed
      */
     public static function relevanssi_search_ok($ok, $query)
     {

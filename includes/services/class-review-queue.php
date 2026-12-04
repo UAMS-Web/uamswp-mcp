@@ -103,6 +103,7 @@ final class Review_Queue
     /**
      * The live posts this call would change, or none.
      *
+     * @param  array<mixed>  $input
      * @return int[]
      */
     public static function live_targets(string $ability, array $input): array
@@ -158,6 +159,7 @@ final class Review_Queue
      * Without ACF loaded there are no field definitions, and Find-a-Doc's two synced fields are
      * known to Clinical::mirrored() by name alone; their linked types come from the edge table.
      *
+     * @param  array<mixed>  $input
      * @return int[]
      */
     private static function mirrored_targets(string $short, array $input): array
@@ -217,7 +219,10 @@ final class Review_Queue
     /**
      * Store a call for review instead of applying it.
      *
+     * @param  array<mixed>  $input
+     * @param  array<mixed>  $targets
      * @param  mixed  $preview  The dry-run result.
+     * @return array<mixed>
      */
     public static function hold(string $ability, array $input, array $targets, $preview): array
     {
@@ -251,6 +256,9 @@ final class Review_Queue
 
     /**
      * Record an applied call and its journal. Returns the change ID, or 0 when nothing changed.
+     *
+     * @param  array<mixed>  $input
+     * @param  array<mixed>  $journal
      */
     public static function record_applied(string $ability, array $input, array $journal): int
     {
@@ -289,6 +297,9 @@ final class Review_Queue
         return (int) $wpdb->insert_id;
     }
 
+    /**
+     * @return array<mixed>|null
+     */
     public static function get(int $id): ?array
     {
         global $wpdb;
@@ -341,7 +352,9 @@ final class Review_Queue
         return $row !== null && (int) $row['user_id'] === get_current_user_id();
     }
 
-    /** @return array[] */
+    /**
+     * @return array<mixed>[]
+     */
     public static function list(string $status, int $limit = 50): array
     {
         global $wpdb;
@@ -359,7 +372,7 @@ final class Review_Queue
     /**
      * Apply a held change, as the person who asked for it.
      *
-     * @return array|WP_Error The tool's result.
+     * @return array<mixed>|WP_Error The tool's result.
      */
     public static function approve(int $id)
     {
@@ -519,7 +532,7 @@ final class Review_Queue
     /**
      * Put every touched post back as it was, and trash posts the change created.
      *
-     * @return array|WP_Error what was restored
+     * @return array<mixed>|WP_Error what was restored
      */
     public static function undo(int $id, bool $even_if_changed = false): WP_Error|array
     {

@@ -112,6 +112,9 @@ final class Review_Page
             .'<button type="submit" class="'.esc_attr($css).'">'.esc_html($label).'</button></form> ';
     }
 
+    /**
+     * @param  int|string  $user_id
+     */
     private static function who($user_id): string
     {
         $u = get_userdata((int) $user_id);
@@ -132,7 +135,11 @@ final class Review_Page
         return implode(', ', $out);
     }
 
-    /** What the held call asks for, field by field, with the current value where there is one. */
+    /**
+     * What the held call asks for, field by field, with the current value where there is one.
+     *
+     * @param  array<mixed>  $row
+     */
     private static function proposal(array $row): string
     {
         $in = (array) json_decode((string) $row['input'], true);

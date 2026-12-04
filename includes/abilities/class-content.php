@@ -20,6 +20,9 @@ final class Content
 {
     const MODULES_TEMPLATE = 'templates/modules.php';
 
+    /**
+     * @return array<mixed>
+     */
     public static function definitions(): array
     {
         $sections = [
@@ -239,7 +242,9 @@ final class Content
      * Shared page/post writer used by the four create/update abilities and reusable for
      * KB articles (same shape, different post type).
      *
-     * @return array|WP_Error
+     * @param  array<mixed>  $in
+     * @param  array<mixed>  $extra_post
+     * @return array<mixed>|WP_Error
      */
     public static function write(string $type, int $post_id, array $in, array $extra_post = [])
     {
@@ -408,6 +413,10 @@ final class Content
         return $result;
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function set_status(array $in)
     {
         $id = (int) $in['post_id'];

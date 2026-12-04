@@ -95,6 +95,9 @@ final class Plugin
         restore_current_blog();
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function default_settings(): array
     {
         return [
@@ -124,6 +127,9 @@ final class Plugin
         return $provider && current_user_can($provider->cap->edit_posts);
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function settings(): array
     {
         $saved = get_option(self::OPTION, []);

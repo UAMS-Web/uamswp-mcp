@@ -26,13 +26,9 @@ claude mcp add --transport http uamswp https://uamshealth.com/wp-json/mcp/uamswp
 
 Then in Claude Code: "Describe this site" runs `uamswp-describe-site`; "Draft a page called X under Y with a CTA to call 501-686-8000" runs `create-page` with a section spec. Everything lands as a draft.
 
-## Rules the server enforces
+## Documentation
 
-- Draft by default; publishing needs `confirm: true` and the publish capability.
-- Derived Find-a-Doc fields cannot be set; the plugin's own save pipeline computes them.
-- Pages on the legacy Modules template are read-only.
-- Images enter through `media-from-url`, which requires alt text.
-- Every call is audited (who, what, which post, outcome), never the payload.
+The [wiki](https://github.com/UAMS-Web/uamswp-mcp/wiki) covers connecting, the settings, the tools, review and undo, the rules the server enforces and troubleshooting. Its pages are edited in [`docs/wiki/`](docs/wiki/Home.md).
 
 ## Branches and releases
 
@@ -66,7 +62,7 @@ composer test:integration
 
 **The test installer drops every table in `WP_TESTS_DB_NAME`.** Never point it at a site's database; the bootstrap refuses when the name matches the `wp-config.php` beside `WP_TESTS_ABSPATH`. On a Mac with Herd, `bin/setup-local-tests.sh` builds a test site linked to the real site's plugins and theme, and `bin/run-tests.sh` runs both suites against it.
 
-Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): no test runs on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). Development and both suites run on PHP 8.4.1 or newer (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
+Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): no test runs on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). Development and both suites run on PHP 8.4.27 (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
 
 
 ## Local CI

@@ -22,16 +22,20 @@ final class Provider_Gate
     /** Title suffix that marks a twin. */
     const TWIN_SUFFIX = ' (MCP twin)';
 
-    /** @var array Reference raw values by field key, for sub-field conditional logic. */
+    /**
+     * @var array<mixed> Reference raw values by field key, for sub-field conditional logic.
+     */
     private array $raw = [];
 
-    /** @var array Field definitions by key, for sub-field conditional logic. */
+    /**
+     * @var array<mixed> Field definitions by key, for sub-field conditional logic.
+     */
     private array $by_key = [];
 
     /**
      * Rebuild the reference record as writer input (names, not keys).
      *
-     * @return array{input: array, skipped: string[]}
+     * @return array{input: array<mixed>, skipped: string[]}
      */
     public function build_input(int $ref): array
     {
@@ -98,6 +102,7 @@ final class Provider_Gate
     /**
      * Save the twin as a draft through the writer, as the current user.
      *
+     * @param  array<mixed>  $input
      * @return int|WP_Error Twin post ID.
      */
     public function write_twin(int $ref, array $input)
@@ -431,7 +436,12 @@ final class Provider_Gate
         return $names;
     }
 
-    /** Custom-table columns hold lists as JSON (or serialized PHP); decode them for comparing. */
+    /**
+     * Custom-table columns hold lists as JSON (or serialized PHP); decode them for comparing.
+     *
+     * @param  mixed  $v
+     * @return mixed
+     */
     private static function decode_list($v)
     {
         if (is_string($v) && $v !== '' && $v[0] === '[') {
@@ -443,7 +453,11 @@ final class Provider_Gate
         return maybe_unserialize($v);
     }
 
-    /** A field whose value is post IDs (relationship or post object). */
+    /**
+     * A field whose value is post IDs (relationship or post object).
+     *
+     * @param  array<mixed>  $field
+     */
     private static function is_post_ref(array $field): bool
     {
         return in_array($field['type'] ?? '', ['relationship', 'post_object'], true);
@@ -475,7 +489,13 @@ final class Provider_Gate
         return $v;
     }
 
-    /** Convert a raw (key-keyed) ACF value back to the name-keyed writer input shape. */
+    /**
+     * Convert a raw (key-keyed) ACF value back to the name-keyed writer input shape.
+     *
+     * @param  array<mixed>  $field
+     * @param  mixed  $v
+     * @return mixed
+     */
     private function raw_to_names(array $field, $v)
     {
         switch ($field['type']) {
@@ -516,7 +536,13 @@ final class Provider_Gate
         }
     }
 
-    /** Is a sub-field shown in the form, given its siblings? Hidden sub-fields are not submitted. */
+    /**
+     * Is a sub-field shown in the form, given its siblings? Hidden sub-fields are not submitted.
+     *
+     * @param  array<mixed>  $sub
+     * @param  array<mixed>  $siblings
+     * @param  array<mixed>  $sub_fields
+     */
     private function sub_visible(array $sub, array $siblings, array $sub_fields): bool
     {
         $by_key = $this->by_key;
@@ -527,7 +553,12 @@ final class Provider_Gate
         return Acf_Writer::conditions_met($sub, array_merge($this->raw, $siblings), $by_key);
     }
 
-    /** A raw sub-field value worth sending to the writer: not empty, and not bound to a missing taxonomy. */
+    /**
+     * A raw sub-field value worth sending to the writer: not empty, and not bound to a missing taxonomy.
+     *
+     * @param  array<mixed>  $field
+     * @param  mixed  $v
+     */
     private function usable_raw(array $field, $v): bool
     {
         if ($field['type'] === 'taxonomy' && ! taxonomy_exists((string) $field['taxonomy'])) {
@@ -546,6 +577,10 @@ final class Provider_Gate
         return true;
     }
 
+    /**
+     * @param  mixed  $v
+     * @return mixed
+     */
     private function normalize($v)
     {
         // ACF returns false for "no value stored", and an empty multi-value field may be stored as ""
@@ -565,6 +600,9 @@ final class Provider_Gate
         return trim((string) $v);
     }
 
+    /**
+     * @param  mixed  $v
+     */
     private function short($v): string
     {
         $s = is_array($v) ? wp_json_encode($v) : (string) $v;
