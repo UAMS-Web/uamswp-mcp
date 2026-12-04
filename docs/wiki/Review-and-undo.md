@@ -12,15 +12,15 @@ The tool answers `held_for_review` with a change number, and nothing has changed
 
 ## Approve or reject
 
-1. Open **Tools > AI Changes** as an administrator. Waiting changes show who asked, the tool, the live records and the proposed values.
+1. Open **Tools > AI Changes** as an administrator. Waiting changes show who asked, the tool, the live records and a summary of the proposed values, each cut to 140 characters.
 2. Choose **Approve** to apply the change as the person who asked for it, or **Reject** to leave the content as it is.
-3. A change that fails when approved is listed under **Closed** with the error.
+3. A change that fails when approved is listed under **Closed** with the error. Part of it may already be saved, and it cannot be undone from this screen, so check the post.
 
 The person who asked can have the client call `uamswp-get-change` with the change number to see whether it is held, applied, rejected, failed or undone.
 
 ## Undo
 
-Each applied change that wrote to a post is listed under **Applied changes**. **Undo** puts the posts it touched back the way they were and moves posts it created to the trash.
+Applied changes that wrote to a post are listed under **Applied changes**, the 50 most recent. **Undo** puts the posts it touched back the way they were and moves posts it created to the trash.
 
 - If one of those posts has changed since, **Undo** stops and names it. **Undo anyway** also removes the later edits.
 - A change to a provider or location made while ACF Custom Database Tables kept their values cannot be undone after that plugin is turned off. Edit those records by hand.

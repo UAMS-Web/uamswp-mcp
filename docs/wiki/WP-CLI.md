@@ -8,7 +8,7 @@ The plugin adds `wp uamswp-mcp`. On a multisite network, add `--url=<site addres
 | `wp uamswp-mcp run <tool> --user=<login> [--input=<json>]` | Run one tool as a user. The tool name has no prefix. |
 | `wp uamswp-mcp audit [--limit=<n>]` | Show recent audit rows. |
 | `wp uamswp-mcp install` | Create or repair the audit table. |
-| `wp uamswp-mcp diff-provider --reference=<id> --user=<login> [--keep]` | Create a copy of a provider through the plugin and compare every stored value with the original. |
+| `wp uamswp-mcp diff-provider --reference=<id> --user=<login> [--keep]` | Create a copy of a provider through the plugin and compare its fields, terms, ordering and table rows with the original's. |
 | `wp uamswp-mcp compare-provider --reference=<id> --twin=<id>` | Compare a kept copy again. |
 
 ```bash

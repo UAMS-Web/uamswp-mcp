@@ -3,7 +3,7 @@
 Written against v0.5.6.
 
 - [The plugin says it is inactive](#the-plugin-says-it-is-inactive)
-- [Log in first](#log-in-first)
+- [The connection is refused without a reason](#the-connection-is-refused-without-a-reason)
 - [Only administrators can use these tools](#only-administrators-can-use-these-tools)
 - [The account is not on the list](#the-account-is-not-on-the-list)
 - [A tool or category is missing](#a-tool-or-category-is-missing)
@@ -18,9 +18,9 @@ Written against v0.5.6.
 
 The admin notice names what is missing: WordPress 6.9 or later, or the MCP Adapter plugin. Update or activate it.
 
-## Log in first
+## The connection is refused without a reason
 
-The request carried no valid login. Check the Application Password, that the header holds `<login>:<application password>` encoded in Base64, and that the address starts with `https://`.
+A 401 answer, with no word about the account list, means the request carried no valid login. Check the Application Password, that the header holds `<login>:<application password>` encoded in Base64, and that the address starts with `https://`.
 
 ## Only administrators can use these tools
 
@@ -48,7 +48,7 @@ Not an error. The change waits in **Tools > AI Changes**: see [Review and undo](
 
 ## The page is read only
 
-The page uses the legacy Modules template. Rebuild it on the default template first.
+The page uses the legacy Modules template, so its content cannot be edited. Rebuild it on the default template first.
 
 ## Section spec has errors
 

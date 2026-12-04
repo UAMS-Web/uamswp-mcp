@@ -23,6 +23,6 @@
 
 ## Recent activity
 
-The page lists the latest audit rows: when, who, which tool, which post, the outcome, the time taken and any message. The audit log records the names of the fields sent and a fingerprint of the request, not the values.
+The page lists the latest audit rows: when, who, which tool, which post, the outcome, the time taken and any message. The audit log records the names of the fields sent and a fingerprint of the request. The values are not stored as such, though an error message may quote one.
 
-Posts changed through the tools are marked **AI-assisted** in the post and page lists.
+Posts changed through the tools are marked **AI-assisted** in the post and page lists. Changes made by `link-content` or `reorder-people`, and the other side of a two-way link, are not marked.

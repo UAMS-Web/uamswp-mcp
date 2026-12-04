@@ -1,6 +1,6 @@
 # UAMSWP MCP
 
-UAMSWP MCP lets an AI client such as Claude Code create and update content on a UAMS WordPress site through a fixed set of tools. New content is a draft, and changes to published content wait for an administrator.
+UAMSWP MCP lets an AI client such as Claude Code create and update content on a UAMS WordPress site through a fixed set of tools. New pages, posts and records are drafts, and changes to published content wait for an administrator.
 
 This wiki covers using the plugin: connecting a client, the settings, the tools and what to do when something is refused. The [README](https://github.com/UAMS-Web/uamswp-mcp#readme) covers the requirements, installation and development.
 
