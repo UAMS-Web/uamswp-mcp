@@ -15,6 +15,12 @@
   },
   "jobs": [
     {
+      "name": "download-archive",
+      "run": "node .claude/skills/download-archive-check/check-download-archive.mjs",
+      "always": true,
+      "requires": ["bin:node", "bin:git"]
+    },
+    {
       "name": "lint",
       "run": "php -l",
       "each": [
