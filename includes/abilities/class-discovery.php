@@ -21,6 +21,9 @@ defined('ABSPATH') || exit;
 
 final class Discovery
 {
+    /**
+     * @return array<mixed>
+     */
     public static function definitions(): array
     {
         return [
@@ -169,6 +172,9 @@ final class Discovery
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function describe_site(): array
     {
         $plugin = Plugin::instance();
@@ -226,6 +232,9 @@ final class Discovery
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function list_content_types(): array
     {
         $types = [];
@@ -249,6 +258,9 @@ final class Discovery
         return ['post_types' => $types];
     }
 
+    /**
+     * @return array<mixed>
+     */
     private static function abilities_for_type(string $type): array
     {
         $map = [
@@ -273,6 +285,10 @@ final class Discovery
         return $map[$type] ?? [];
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return WP_Error|array<mixed>
+     */
     public static function get_schema(array $in): WP_Error|array
     {
         if (! empty($in['block'])) {
@@ -332,6 +348,10 @@ final class Discovery
         ];
     }
 
+    /**
+     * @param  array<mixed>  $logic
+     * @return array<mixed>
+     */
     private static function describe_conditions(array $logic): array
     {
         $groups = [];
@@ -348,6 +368,9 @@ final class Discovery
         return ['required_when' => implode(' OR ', $groups)];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function post_fields_schema(string $type): array
     {
         $obj = get_post_type_object($type);
@@ -389,6 +412,10 @@ final class Discovery
         return $props;
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function list_terms(array $in)
     {
         $tax = (string) $in['taxonomy'];
@@ -423,6 +450,10 @@ final class Discovery
         ];
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return WP_Error|array<mixed>
+     */
     public static function search_content(array $in): WP_Error|array
     {
         $type = (string) ($in['post_type'] ?? 'page');
@@ -481,11 +512,19 @@ final class Discovery
         return $obj && current_user_can($obj->cap->edit_posts);
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return WP_Error|array<mixed>
+     */
     public static function get_content(array $in): WP_Error|array
     {
         return Content_Reader::read((int) $in['post_id'], ! empty($in['full']));
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>
+     */
     public static function resolve_reference(array $in): array
     {
         $r = new Reference_Resolver;
@@ -530,6 +569,9 @@ final class Discovery
         ];
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function list_modules_pages(): array
     {
         $q = new \WP_Query(

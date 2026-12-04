@@ -27,7 +27,9 @@ final class People
     /** The entry's page template, set on People Showcase's edit screen. */
     const TEMPLATE_META = '_uamspeople_page_template';
 
-    /** @return array<string,array> field name (without _ps) => {key,label,type} */
+    /**
+     * @return array<string,array<mixed>> field name (without _ps) => {key,label,type}
+     */
     public static function fields(): array
     {
         $out = [];
@@ -47,7 +49,9 @@ final class People
         return $out;
     }
 
-    /** @return array<string,array> taxonomy => slot with at least a 'label'. */
+    /**
+     * @return array<string,array<mixed>> taxonomy => slot with at least a 'label'.
+     */
     public static function taxonomies(): array
     {
         if (function_exists('uamspeople_taxonomy_slots')) {
@@ -70,6 +74,9 @@ final class People
         return $out;
     }
 
+    /**
+     * @return array<mixed>
+     */
     public static function definitions(): array
     {
         if (! post_type_exists(self::TYPE)) {
@@ -214,6 +221,10 @@ final class People
         ];
     }
 
+    /**
+     * @param  array<mixed>  $in
+     * @return array<mixed>|WP_Error
+     */
     public static function write(int $post_id, array $in)
     {
         $resolver = new Reference_Resolver;

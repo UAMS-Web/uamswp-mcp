@@ -16,8 +16,8 @@ final class Media
     const MAX_BYTES = 20971520; // 20 MB
 
     /**
-     * @param  array  $args  {url, alt, title?, caption?, credit?, source_url?, source_name?, attach_to?}
-     * @return array|WP_Error
+     * @param  array<mixed>  $args  {url, alt, title?, caption?, credit?, source_url?, source_name?, attach_to?}
+     * @return array<mixed>|WP_Error
      */
     public static function from_url(array $args)
     {

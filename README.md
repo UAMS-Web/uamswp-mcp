@@ -26,13 +26,9 @@ claude mcp add --transport http uamswp https://uamshealth.com/wp-json/mcp/uamswp
 
 Then in Claude Code: "Describe this site" runs `uamswp-describe-site`; "Draft a page called X under Y with a CTA to call 501-686-8000" runs `create-page` with a section spec. Everything lands as a draft.
 
-## Rules the server enforces
+## Documentation
 
-- Draft by default; publishing needs `confirm: true` and the publish capability.
-- Derived Find-a-Doc fields cannot be set; the plugin's own save pipeline computes them.
-- Pages on the legacy Modules template are read-only.
-- Images enter through `media-from-url`, which requires alt text.
-- Every call is audited (who, what, which post, outcome), never the payload.
+The [wiki](https://github.com/UAMS-Web/uamswp-mcp/wiki) covers connecting, the settings, the tools, review and undo, the rules the server enforces and troubleshooting. Its pages are edited in [`docs/wiki/`](docs/wiki/Home.md).
 
 ## Branches and releases
 
