@@ -66,7 +66,7 @@ composer test:integration
 
 **The test installer drops every table in `WP_TESTS_DB_NAME`.** Never point it at a site's database; the bootstrap refuses when the name matches the `wp-config.php` beside `WP_TESTS_ABSPATH`. On a Mac with Herd, `bin/setup-local-tests.sh` builds a test site linked to the real site's plugins and theme, and `bin/run-tests.sh` runs both suites against it.
 
-Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): no test runs on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). Development and both suites run on PHP 8.4.1 or newer (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
+Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): no test runs on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). Development and both suites run on PHP 8.4.27 (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
 
 
 ## Local CI

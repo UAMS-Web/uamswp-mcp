@@ -52,7 +52,7 @@ Local dev: Laravel Herd site with WordPress 7.0.x, ACF PRO current, MCP Adapter 
 
 ## Conventions
 
-- PHP 8.2 syntax (the plugin requires 8.2). Nothing newer: no typed class constants or `#[\Override]` (8.3). Rector targets PHP 8.2. A callable passed to a hook stays a string or array, never a first-class callable, because WordPress matches hooks by identity: `ArrayToFirstClassCallableRector` is sweep-only for array callables, and `FunctionFirstClassCallableRector` leaves string callables alone only because `add_action()` and `add_filter()` have no native `callable` type. Check any new wrapper typed `callable` that registers hooks. Development and tests run on PHP 8.4.1.
+- PHP 8.2 syntax (the plugin requires 8.2). Nothing newer: no typed class constants or `#[\Override]` (8.3). Rector targets PHP 8.2. A callable passed to a hook stays a string or array, never a first-class callable, because WordPress matches hooks by identity: `ArrayToFirstClassCallableRector` is sweep-only for array callables, and `FunctionFirstClassCallableRector` leaves string callables alone only because `add_action()` and `add_filter()` have no native `callable` type. Check any new wrapper typed `callable` that registers hooks. Development and tests run on PHP 8.4.27.
 - New Unit tests are written in Pest; existing PHPUnit classes are converted when they are touched. New Integration tests are PHPUnit 9.6 classes on `IntegrationTestCase`.
 - WordPress coding standards, tabs, `phpcs.xml.dist` is the ruleset.
 - Abilities are named `uamswp/<verb>-<noun>`; the adapter exposes them as `uamswp-<verb>-<noun>`.
