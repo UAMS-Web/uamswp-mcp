@@ -403,13 +403,15 @@ final class Review_Queue
             'reviewed_at' => current_time('mysql', true),
         ];
         if (is_wp_error($result)) {
-            $fields['status'] = 'failed';
             $fields['message'] = $result->get_error_message();
-        } else {
-            $current = self::get($id);
-            if ($current && $current['status'] === 'held') {
-                $fields['status'] = 'applied'; // Applied, but it changed nothing the journal saw.
-            }
+        }
+
+        // record_applied() has already marked a change that saved anything as applied, with its
+        // journal, even when a later step failed. It stays applied, so it can be undone. A row
+        // still held saved nothing: it failed, or it changed nothing the journal saw.
+        $current = self::get($id);
+        if ($current && $current['status'] === 'held') {
+            $fields['status'] = is_wp_error($result) ? 'failed' : 'applied';
         }
 
         $wpdb->update(self::table(), $fields, ['id' => $id]); // phpcs:ignore WordPress.DB

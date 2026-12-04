@@ -477,6 +477,18 @@ describe('render', function (): void {
             ->and($html)->toContain('applied right away. Applied changes can be undone, except where the list below says why not.</p>');
     });
 
+    it('shows the error on an applied change that failed part way, and nothing on the rest', function (): void {
+        review_page_test_wp();
+        Functions\when('get_transient')->justReturn(false);
+        Functions\when('delete_transient')->justReturn(true);
+        review_page_test_queue(['applied' => [review_page_test_row(10, ['status' => 'applied', 'message' => 'Save <b>failed</b>']), review_page_test_row(11, ['status' => 'applied', 'message' => null])]]);
+
+        $html = review_page_test_render();
+
+        expect($html)->toContain('<p class="description" style="white-space:normal">A later step failed, so only part of this change may be saved: Save &lt;b&gt;failed&lt;/b&gt;</p></td></tr><tr><td>11</td>')
+            ->and(substr_count($html, 'A later step failed'))->toBe(1);
+    });
+
     it('says why a change can no longer be undone instead of offering undo', function (): void {
         review_page_test_wp();
         Functions\when('get_transient')->justReturn(false);

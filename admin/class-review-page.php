@@ -102,6 +102,12 @@ final class Review_Page
         return self::button($id, 'undo', 'Undo').self::button($id, 'undo_anyway', 'Undo anyway', 'button-link');
     }
 
+    /** What failed in an applied change that saved only part of what was asked (#26). */
+    private static function failure_note(string $message): string
+    {
+        return $message === '' ? '' : '<p class="description" style="white-space:normal">A later step failed, so only part of this change may be saved: '.esc_html($message).'</p>';
+    }
+
     private static function button(int $id, string $op, string $label, string $css = 'button'): string
     {
         return '<form method="post" action="'.esc_url(admin_url('admin-post.php')).'" style="display:inline">'
@@ -212,7 +218,7 @@ final class Review_Page
             echo '<table class="widefat striped"><thead><tr><th>#</th><th>By</th><th>When (UTC)</th><th>Tool</th><th>Records touched</th><th>Approved by</th><th></th></tr></thead><tbody>';
             foreach ($applied as $r) {
                 echo '<tr><td>'.(int) $r['id'].'</td><td>'.esc_html(self::who($r['user_id'])).'</td><td>'.esc_html($r['created_at']).'</td><td><code>'.esc_html($r['ability']).'</code></td><td>'.self::posts((string) $r['target_ids']).'</td><td>'.($r['reviewed_by'] ? esc_html(self::who($r['reviewed_by'])) : '(draft, no review needed)').'</td><td style="white-space:nowrap">' // phpcs:ignore WordPress.Security.EscapeOutput
-                    .self::undo_cell((int) $r['id']).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                    .self::undo_cell((int) $r['id']).self::failure_note((string) $r['message']).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
             }
 
             echo '</tbody></table>';

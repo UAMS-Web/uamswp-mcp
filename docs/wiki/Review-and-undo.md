@@ -14,7 +14,7 @@ The tool answers `held_for_review` with a change number, and nothing has changed
 
 1. Open **Tools > AI Changes** as an administrator. Waiting changes show who asked, the tool, the live records and a summary of the proposed values, each cut to 140 characters.
 2. Choose **Approve** to apply the change as the person who asked for it, or **Reject** to leave the content as it is.
-3. A change that fails when approved is listed under **Closed** with the error. Part of it may already be saved, and it cannot be undone from this screen, so check the post.
+3. A change that fails when approved without saving anything is listed under **Closed** with the error. One that fails after saving part of it is listed under **Applied changes** with the error, where the saved part can be undone.
 
 The person who asked can have the client call `uamswp-get-change` with the change number to see whether it is held, applied, rejected, failed or undone.
 
