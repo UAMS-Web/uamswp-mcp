@@ -12,7 +12,7 @@ final class BlockCompilerTest extends IntegrationTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
-		// The UAMS 2020 theme sets its block whitelist with the old allowed_block_types hook, which
+		// Older UAMS 2020 themes set their block whitelist with the old allowed_block_types hook, which
 		// WordPress still applies but reports as deprecated. Expected here; the site does the same.
 		if ( has_filter( 'allowed_block_types' ) ) {
 			$this->setExpectedDeprecated( 'allowed_block_types' );
