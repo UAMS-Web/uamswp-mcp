@@ -52,7 +52,7 @@ final class Acf_Schema
     public static function enclosing_tab(array $field): ?array
     {
         static $cache = [];
-        $parent = (string) ($field['parent'] ?? '');
+        $parent = Value::str($field['parent'] ?? '');
         if ($parent === '' || ! function_exists('acf_get_fields')) {
             return null;
         }
@@ -156,9 +156,9 @@ final class Acf_Schema
      */
     public static function field_schema(array $field): array
     {
-        $desc = trim(wp_strip_all_tags((string) ($field['label'] ?? '')));
+        $desc = trim(wp_strip_all_tags(Value::str($field['label'] ?? '')));
         if (! empty($field['instructions'])) {
-            $desc .= '. '.trim(wp_strip_all_tags($field['instructions']));
+            $desc .= '. '.trim(wp_strip_all_tags(Value::str($field['instructions'])));
         }
 
         if (self::is_conditional($field)) {
@@ -178,7 +178,7 @@ final class Acf_Schema
             case 'color_picker':
                 $s = ['type' => 'string'];
                 if (! empty($field['maxlength'])) {
-                    $s['maxLength'] = (int) $field['maxlength'];
+                    $s['maxLength'] = Value::int($field['maxlength']);
                 }
 
                 break;
@@ -215,7 +215,7 @@ final class Acf_Schema
                 ] : $one;
                 $labels = [];
                 foreach ((array) ($field['choices'] ?? []) as $val => $label) {
-                    $labels[] = $val.' = '.wp_strip_all_tags((string) $label);
+                    $labels[] = $val.' = '.wp_strip_all_tags(Value::str($label));
                 }
 
                 if ($labels !== []) {
@@ -227,14 +227,14 @@ final class Acf_Schema
             case 'taxonomy':
                 $one = [
                     'type' => ['string', 'integer'],
-                    'description' => 'Term name, slug, or ID in taxonomy '.($field['taxonomy'] ?? ''),
+                    'description' => 'Term name, slug, or ID in taxonomy '.Value::str($field['taxonomy'] ?? ''),
                 ];
                 $multi = in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true);
                 $s = $multi ? [
                     'type' => 'array',
                     'items' => $one,
                 ] : $one;
-                $desc .= ' Taxonomy: '.($field['taxonomy'] ?? '').'.';
+                $desc .= ' Taxonomy: '.Value::str($field['taxonomy'] ?? '').'.';
                 break;
 
             case 'post_object':
@@ -242,7 +242,7 @@ final class Acf_Schema
                 $types = (array) ($field['post_type'] ?? ['any']);
                 $one = [
                     'type' => ['string', 'integer'],
-                    'description' => 'Post title, slug, or ID of type '.implode('|', $types),
+                    'description' => 'Post title, slug, or ID of type '.implode('|', Value::strings($types)),
                 ];
                 $multi = ($field['type'] === 'relationship') || ! empty($field['multiple']);
                 $s = $multi ? [
@@ -320,11 +320,12 @@ final class Acf_Schema
                     'additionalProperties' => false,
                 ];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                    $sub = Value::expect_array($sub);
                     if (in_array($sub['type'], self::LAYOUT_TYPES, true)) {
                         continue;
                     }
 
-                    $s['properties'][$sub['name']] = self::field_schema($sub);
+                    $s['properties'][Value::key($sub['name'])] = self::field_schema($sub);
                 }
 
                 break;
@@ -337,11 +338,12 @@ final class Acf_Schema
                 ];
                 $req = [];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                    $sub = Value::expect_array($sub);
                     if (in_array($sub['type'], self::LAYOUT_TYPES, true)) {
                         continue;
                     }
 
-                    $row['properties'][$sub['name']] = self::field_schema($sub);
+                    $row['properties'][Value::key($sub['name'])] = self::field_schema($sub);
                     if (! empty($sub['required']) && ! self::is_conditional($sub)) {
                         $req[] = $sub['name'];
                     }
@@ -356,11 +358,11 @@ final class Acf_Schema
                     'items' => $row,
                 ];
                 if (! empty($field['min'])) {
-                    $s['minItems'] = (int) $field['min'];
+                    $s['minItems'] = Value::int($field['min']);
                 }
 
                 if (! empty($field['max'])) {
-                    $s['maxItems'] = (int) $field['max'];
+                    $s['maxItems'] = Value::int($field['max']);
                 }
 
                 break;
@@ -380,7 +382,8 @@ final class Acf_Schema
                     'properties' => [],
                 ];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    $s['properties'][$sub['name']] = self::field_schema($sub);
+                    $sub = Value::expect_array($sub);
+                    $s['properties'][Value::key($sub['name'])] = self::field_schema($sub);
                 }
 
                 break;
@@ -428,10 +431,10 @@ final class Acf_Schema
 
         $w = (int) $meta['width'];
         $h = (int) $meta['height'];
-        $min_w = (int) ($field['min_width'] ?? 0);
-        $min_h = (int) ($field['min_height'] ?? 0);
-        $max_w = (int) ($field['max_width'] ?? 0);
-        $max_h = (int) ($field['max_height'] ?? 0);
+        $min_w = Value::int($field['min_width'] ?? 0);
+        $min_h = Value::int($field['min_height'] ?? 0);
+        $max_w = Value::int($field['max_width'] ?? 0);
+        $max_h = Value::int($field['max_height'] ?? 0);
         if (($min_w && $w < $min_w) || ($min_h && $h < $min_h)) {
             return sprintf('Image %d is %dx%d; this field needs at least %s.', (int) $value, $w, $h, self::size_text($min_w, $min_h));
         }
