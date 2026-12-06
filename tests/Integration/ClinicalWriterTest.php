@@ -114,8 +114,10 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 		$provider = self::factory()->post->create( array( 'post_type' => 'provider', 'post_title' => 'Link, Test', 'post_status' => 'publish' ) );
 		$gone     = self::factory()->post->create( array( 'post_type' => 'provider', 'post_status' => 'publish' ) );
 		$cond     = self::factory()->post->create( array( 'post_type' => 'condition', 'post_title' => 'Test Condition', 'post_status' => 'publish' ) );
-		update_field( 'condition_physicians', array( $gone ), $cond );
+		// The link is stored after the delete: Find-a-Doc unlinks a provider as it is deleted, so only
+		// a link left over from elsewhere is still stale.
 		wp_delete_post( $gone, true );
+		update_field( 'condition_physicians', array( $gone ), $cond );
 
 		$r = \UAMSWP\MCP\Abilities\Clinical::link_content( array( 'from' => $cond, 'from_type' => 'condition', 'to' => $provider, 'to_type' => 'provider', 'dry_run' => true ) );
 		$this->assertIsArray( $r, is_wp_error( $r ) ? $r->get_error_message() . ' ' . wp_json_encode( $r->get_error_data() ) : '' );
