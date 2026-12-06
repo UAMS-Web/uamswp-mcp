@@ -33,8 +33,8 @@ final class Command
             $a = wp_get_ability($name);
             $rows[] = [
                 'ability' => $name,
-                'category' => $a ? Value::call($a, 'get_category') : '',
-                'label' => $a ? Value::call($a, 'get_label') : '',
+                'category' => $a instanceof \WP_Ability ? Value::call($a, 'get_category') : '',
+                'label' => $a instanceof \WP_Ability ? Value::call($a, 'get_label') : '',
             ];
         }
 
@@ -66,7 +66,7 @@ final class Command
         wp_get_abilities();
         $name = Value::str($args[0]);
         $ability = wp_get_ability('uamswp/'.$name);
-        if (! $ability) {
+        if (! $ability instanceof \WP_Ability) {
             WP_CLI::error('Unknown ability uamswp/'.$name);
         }
 

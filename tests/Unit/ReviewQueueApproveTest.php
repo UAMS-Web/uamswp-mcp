@@ -16,6 +16,7 @@ use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Review_Queue;
 
 require_once dirname(__DIR__).'/Support/WpErrorStandIn.php';
+require_once dirname(__DIR__).'/Support/WpAbilityStandIn.php';
 
 /** One held change, as $wpdb would read and update it. */
 final class ReviewQueueApproveTestDb
@@ -59,7 +60,7 @@ function review_queue_approve_test_run(bool $saves, mixed $result): ReviewQueueA
     Functions\when('wp_set_current_user')->justReturn(null);
     Functions\when('current_time')->justReturn('2026-12-04 12:00:00');
     Functions\when('maybe_serialize')->alias('serialize');
-    Functions\when('wp_get_ability')->justReturn(new class($saves, $result)
+    Functions\when('wp_get_ability')->justReturn(new class($saves, $result) extends WP_Ability
     {
         public function __construct(private bool $saves, private mixed $result) {}
 

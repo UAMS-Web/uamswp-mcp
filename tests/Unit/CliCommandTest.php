@@ -33,6 +33,7 @@ use UAMSWP\MCP\Services\Provider_Gate;
 
 require_once dirname(__DIR__).'/Support/WpCliStandIn.php';
 require_once dirname(__DIR__).'/Support/WpErrorStandIn.php';
+require_once dirname(__DIR__).'/Support/WpAbilityStandIn.php';
 
 beforeEach(function (): void {
     WP_CLI::reset();
@@ -77,7 +78,7 @@ describe('abilities', function (): void {
         Patchwork\redefine([Registry::class, 'registered_names'], static fn (): array => ['uamswp/describe-site', 'uamswp/gone']);
         Functions\expect('wp_get_abilities')->once();
         Functions\when('wp_get_ability')->alias(static fn ($name) => $name === 'uamswp/describe-site'
-            ? new class
+            ? new class extends WP_Ability
             {
                 public function get_category(): string
                 {
@@ -115,7 +116,7 @@ describe('run', function (): void {
     /** An ability that records its input and returns $result. */
     function cli_test_ability(mixed $result): object
     {
-        return new class($result)
+        return new class($result) extends WP_Ability
         {
             /** @var list<mixed> */
             public array $inputs = [];
