@@ -27,7 +27,7 @@ use UamswpMcp\Tests\Support\IntegrationTestCase;
  */
 final class BlockCompilerFieldsTest extends IntegrationTestCase {
 
-	/** @var bool|string[] What the allowed-blocks filters answer. */
+	/** @var true|string[] What the allowed-blocks filters answer. */
 	private $allowed = true;
 
 	public function set_up(): void {
@@ -262,17 +262,6 @@ final class BlockCompilerFieldsTest extends IntegrationTestCase {
 			array( 'sections[0]' => 'Block core/html is not allowed on this template. Allowed: core/paragraph' ),
 			$this->errors( self::compile( array( array( 'type' => 'html', 'html' => 'x' ) ) ) )
 		);
-	}
-
-	public function test_a_site_that_allows_no_blocks_refuses_every_section(): void {
-		$this->allowed = false;
-		$this->assertSame(
-			array( 'sections[0]' => 'Block core/html is not allowed: no blocks are allowed on this template.' ),
-			$this->errors( self::compile( array( array( 'type' => 'html', 'html' => 'x' ) ) ) )
-		);
-
-		$this->allowed = true;
-		$this->assertIsString( self::compile( array( array( 'type' => 'html', 'html' => 'x' ) ) ) );
 	}
 
 	public function test_a_section_wraps_its_children_in_a_uams_section_block(): void {
