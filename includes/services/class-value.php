@@ -167,6 +167,27 @@ final class Value
         return is_string($v) ? self::expect_array($v) : self::lookup($v);
     }
 
+    /**
+     * What foreach walks: an array or Traversable as it is, another object's public properties,
+     * and for anything else nothing, with foreach's warning.
+     *
+     * @return iterable<mixed>
+     */
+    public static function each(mixed $v): iterable
+    {
+        if (is_iterable($v)) {
+            return $v;
+        }
+
+        if (is_object($v)) {
+            return get_object_vars($v);
+        }
+
+        trigger_error(sprintf('foreach() argument must be of type array|object, %s given', get_debug_type($v)), E_USER_WARNING); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a type name.
+
+        return [];
+    }
+
     /** maybe_unserialize(), which returns anything that is not a string as it is. */
     public static function unserialized(mixed $v): mixed
     {

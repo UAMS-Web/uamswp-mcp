@@ -78,14 +78,15 @@ final class Acf_Writer
     private static function fresh_custom_table_reads(): ?callable
     {
         global $wp_filter;
-        if (empty($wp_filter['acf/pre_load_value'])) {
+        $hook = Value::lookup($wp_filter)['acf/pre_load_value'] ?? null;
+        if (empty($hook)) {
             return null;
         }
 
         $intercept = null;
-        foreach ($wp_filter['acf/pre_load_value']->callbacks as $callbacks) {
-            foreach ($callbacks as $cb) {
-                $fn = $cb['function'];
+        foreach (Value::each(Value::property($hook, 'callbacks')) as $callbacks) {
+            foreach (Value::each($callbacks) as $cb) {
+                $fn = Value::row($cb)['function'];
                 if (is_array($fn) && is_object($fn[0]) && method_exists($fn[0], 'reset')
                     && str_contains($fn[0]::class, 'ACFCustomDatabaseTables')) {
                     $intercept = $fn[0];
@@ -924,19 +925,19 @@ final class Acf_Writer
             }
 
             // A link or map with an empty url/address counts as empty.
-            if (array_key_exists('url', $v) && (string) $v['url'] === '' && empty(
+            if (array_key_exists('url', $v) && Value::str($v['url']) === '' && empty(
                 array_filter(
                     $v,
-                    static fn ($x): bool => is_array($x) ? $x !== [] : (string) $x !== ''
+                    static fn ($x): bool => is_array($x) ? $x !== [] : Value::str($x) !== ''
                 )
             )) {
                 return true;
             }
 
-            if (array_key_exists('address', $v) && (string) $v['address'] === '' && empty(
+            if (array_key_exists('address', $v) && Value::str($v['address']) === '' && empty(
                 array_filter(
                     $v,
-                    static fn ($x): bool => is_array($x) ? $x !== [] : (string) $x !== ''
+                    static fn ($x): bool => is_array($x) ? $x !== [] : Value::str($x) !== ''
                 )
             )) {
                 return true;
@@ -975,7 +976,7 @@ final class Acf_Writer
         foreach ($m[1] as $seg) {
             if (str_starts_with($seg, 'field_')) {
                 $f = function_exists('acf_get_field') ? acf_get_field($seg) : null;
-                $parts[] = $f ? $f['name'] : $seg;
+                $parts[] = $f ? Value::str(Value::row($f)['name']) : $seg;
             } elseif (str_starts_with($seg, 'row-')) {
                 $parts[] = '['.substr($seg, 4).']';
             }

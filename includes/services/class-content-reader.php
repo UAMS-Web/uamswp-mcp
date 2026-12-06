@@ -236,6 +236,7 @@ final class Content_Reader
         $outline = [];
         $walk = static function (array $blocks, int $depth) use (&$walk, &$outline, $full): void {
             foreach ($blocks as $b) {
+                $b = Value::lookup($b);
                 if (empty($b['blockName'])) {
                     continue;
                 }
@@ -244,9 +245,12 @@ final class Content_Reader
                     'block' => $b['blockName'],
                     'depth' => $depth,
                 ];
-                if (str_starts_with($b['blockName'], 'acf/') && ! empty($b['attrs']['data'])) {
+                $is_acf = str_starts_with(Value::expect_string($b['blockName']), 'acf/');
+                $data = $is_acf ? (Value::lookup($b['attrs'] ?? null)['data'] ?? null) : null;
+                if (! empty($data)) {
                     $fields = [];
-                    foreach ($b['attrs']['data'] as $k => $v) {
+                    foreach (Value::each($data) as $k => $v) {
+                        $k = Value::expect_string($k);
                         if (str_starts_with($k, '_')) {
                             continue;
                         }
@@ -261,12 +265,12 @@ final class Content_Reader
 
                     $entry['fields'] = $full ? $fields : array_slice($fields, 0, 24, true);
                 } elseif (! empty($b['innerHTML'])) {
-                    $entry['text'] = self::text($b['innerHTML']);
+                    $entry['text'] = self::text(Value::expect_string($b['innerHTML']));
                 }
 
                 $outline[] = $entry;
                 if (! empty($b['innerBlocks'])) {
-                    $walk($b['innerBlocks'], $depth + 1);
+                    $walk(Value::expect_array($b['innerBlocks']), $depth + 1);
                 }
             }
         };
