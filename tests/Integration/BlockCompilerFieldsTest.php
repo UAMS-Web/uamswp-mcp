@@ -35,13 +35,15 @@ final class BlockCompilerFieldsTest extends IntegrationTestCase {
 		if ( ! function_exists( 'acf_add_local_field_group' ) ) {
 			$this->markTestSkipped( 'Needs ACF PRO.' );
 		}
-		if ( has_filter( 'allowed_block_types' ) ) {
-			$this->setExpectedDeprecated( 'allowed_block_types' ); // The UAMS 2020 theme's old hook; see BlockCompilerTest.
-		}
+		$old_hook = has_filter( 'allowed_block_types' ); // Read before this test adds its own filter.
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$answer = fn () => $this->allowed;
-		add_filter( 'allowed_block_types_all', $answer, 99 );
-		add_filter( 'allowed_block_types', $answer, 99 ); // The theme answers on the old hook, after the new one.
+		add_filter( 'allowed_block_types_all', $answer, 999 ); // After the UAMS 2020 theme's list at 100 and 110.
+		if ( $old_hook ) {
+			// An older UAMS 2020 theme answers on the old hook, which runs after the new one; see BlockCompilerTest.
+			$this->setExpectedDeprecated( 'allowed_block_types' );
+			add_filter( 'allowed_block_types', $answer, 99 );
+		}
 		foreach ( array( 'acf/zz-builder', 'acf/zz-bare' ) as $name ) {
 			register_block_type( $name, array( 'render_callback' => static fn () => '<div>ok</div>' ) );
 		}

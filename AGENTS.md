@@ -16,7 +16,7 @@ WordPress plugin that registers UAMS content operations as WordPress Abilities a
 4. **Callers speak field names, never ACF keys.** Schemas come from the live ACF groups (`Services\Acf_Schema`), not from hand-written lists.
 5. **Every ability is registered through `Abilities\Registry::register()`** so it gets the audit log, rate limit, `dry_run`, and annotations. Do not call `wp_register_ability` elsewhere.
 6. **People Showcase writes must run with an empty `$_POST`** and with `uamspeople_save_info` detached (see `Abilities\People::write`). Its save handler blanks every field otherwise.
-7. **Work on a branch cut from `main`, never on `main` itself.** `main` changes only through a pull request from that branch, which Brent merges (Todd merges only uams-2020 and UAMSWP-Find-a-Doc); GitHub enforces the pull request. There is no `staging` branch. Tag releases from `main` after the merge (README, "Branches and releases").
+7. **Work on a branch cut from `main`, never on `main` itself.** `main` changes only through a pull request from that branch, and GitHub enforces the pull request. What must hold before a merge is in `.claude/rules/pre-merge-check.md`. There is no `staging` branch. Tag releases from `main` after the merge (README, "Branches and releases").
 
 ## Layout
 
@@ -62,7 +62,7 @@ Local dev: Laravel Herd site with WordPress 7.0.x, ACF PRO current, MCP Adapter 
 
 ## Phase status
 
-- Phase 0 (upgrade + gate): uamshealth.com upgraded to WordPress 7.0.5 and current ACF PRO. Run `diff-provider` on staging; it must pass before Phase 2 work starts.
+- Phase 0 (upgrade + gate): the target install upgraded to WordPress 7.0.5 and current ACF PRO. Run `diff-provider` on staging; it must pass before Phase 2 work starts.
 - Phase 1 (pages, posts, KB): scaffolded here; needs the serialized `acf/*` block format confirmed against a page saved in the real editor (see `docs/block-compiler.md`, "Verify before shipping").
 - Phase 2 (clinical): writer and abilities scaffolded; gated on Phase 0.
 - Phase 3 (multisite, people, connector auth): people abilities scaffolded; OAuth deferred.

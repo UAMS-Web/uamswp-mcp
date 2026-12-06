@@ -27,6 +27,11 @@
     <exclude-pattern>tests/*</exclude-pattern>
     <!-- PHPStan's result and container cache (phpstan.neon.dist tmpDir): generated PHP, not ours. -->
     <exclude-pattern>.phpstan/*</exclude-pattern>
+    <!-- The agent folders the shared-skills sync writes: their CLI scripts are
+         not plugin code, and the escaping sniffs fail on them. -->
+    <exclude-pattern>.claude/*</exclude-pattern>
+    <exclude-pattern>.agents/*</exclude-pattern>
+    <exclude-pattern>.cursor/*</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg value="sp"/>
