@@ -427,7 +427,8 @@ final class Discovery
             return new WP_Error('uamswp_no_taxonomy', "Taxonomy {$tax} is not registered on this site.");
         }
 
-        $terms = get_terms(
+        // PHPStan's WordPress stubs mark get_terms() @internal by misreading the tag on its $deprecated parameter.
+        $terms = get_terms( // @phpstan-ignore function.internal (the call is the public API; the stub's tag is misplaced.)
             [
                 'taxonomy' => $tax,
                 'hide_empty' => false,

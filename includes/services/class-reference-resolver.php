@@ -39,7 +39,8 @@ final class Reference_Resolver
             return (int) $t->term_id;
         }
 
-        $matches = get_terms(
+        // PHPStan's WordPress stubs mark get_terms() @internal by misreading the tag on its $deprecated parameter.
+        $matches = get_terms( // @phpstan-ignore function.internal (the call is the public API; the stub's tag is misplaced.)
             [
                 'taxonomy' => $taxonomy,
                 'hide_empty' => false,
