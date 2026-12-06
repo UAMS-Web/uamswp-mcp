@@ -36,7 +36,7 @@ final class Acf_Writer
     /**
      * Create or update a post with ACF values.
      *
-     * @param  array<mixed>  $args  {
+     * @param  array{post_type: string, post_id?: mixed, post?: mixed, fields?: mixed, reject?: mixed, dry_run?: mixed, always_post?: mixed, after_save?: mixed}  $args  {
      *
      * @type string $post_type   Required.
      * @type int $post_id     0 to create.
@@ -100,7 +100,7 @@ final class Acf_Writer
         // Only before a top-level field (parent is a field group). Sub-field reads inside a
         // repeater or group rely on the handlers their parent's read just mapped.
         $guard = static function ($value, $post_id = null, $field = []) use ($intercept) {
-            if (is_array($field) && str_starts_with((string) ($field['parent'] ?? ''), 'group_')) {
+            if (is_array($field) && str_starts_with(Value::str($field['parent'] ?? ''), 'group_')) {
                 $intercept->reset();
             }
 
@@ -114,14 +114,14 @@ final class Acf_Writer
     /**
      * @see write()
      *
-     * @param  array<mixed>  $args
+     * @param  array{post_type: string, post_id?: mixed, post?: mixed, fields?: mixed, reject?: mixed, dry_run?: mixed, always_post?: mixed, after_save?: mixed}  $args
      * @return array<mixed>|WP_Error
      */
     private function do_write(array $args)
     {
         $this->warnings = [];
         $post_type = $args['post_type'];
-        $post_id = (int) ($args['post_id'] ?? 0);
+        $post_id = Value::int($args['post_id'] ?? 0);
         $post_fields = (array) ($args['post'] ?? []);
         $values_by_name = (array) ($args['fields'] ?? []);
         $reject = (array) ($args['reject'] ?? []);
@@ -170,7 +170,7 @@ final class Acf_Writer
         foreach ($values_by_name as $name => $value) {
             $converted = $this->to_key_value($definitions[$name], $value, $errors, $name);
             if ($converted !== null) {
-                $incoming[$definitions[$name]['key']] = $converted;
+                $incoming[Value::key($definitions[$name]['key'])] = $converted;
             }
         }
 
@@ -185,20 +185,20 @@ final class Acf_Writer
         if ($post_id) {
             $existing = [];
             foreach ($definitions as $field) {
-                if (array_key_exists($field['key'], $merged)) {
+                if (array_key_exists(Value::key($field['key']), $merged)) {
                     continue;
                 }
 
                 $v = get_field($field['key'], $post_id, false);
                 if ($v !== null && $v !== false) {
-                    $existing[$field['key']] = $v;
+                    $existing[Value::key($field['key'])] = $v;
                 }
             }
 
             $all = $merged + $existing;
             $by_key = [];
             foreach ($definitions as $field) {
-                $by_key[$field['key']] = $field;
+                $by_key[Value::key($field['key'])] = $field;
             }
 
             foreach ($existing as $key => $v) {
@@ -215,16 +215,17 @@ final class Acf_Writer
         if ($always !== []) {
             $defs_by_key = [];
             foreach ($definitions as $field) {
-                $defs_by_key[$field['key']] = $field;
+                $defs_by_key[Value::key($field['key'])] = $field;
             }
 
             foreach ($always as $name) {
-                if (! isset($definitions[$name]) || array_key_exists($definitions[$name]['key'], $merged)) {
+                $name = Value::key($name);
+                if (! isset($definitions[$name]) || array_key_exists(Value::key($definitions[$name]['key']), $merged)) {
                     continue;
                 }
 
                 if (self::visible_in_form($definitions[$name], $merged, $defs_by_key)) {
-                    $merged[$definitions[$name]['key']] = '';
+                    $merged[Value::key($definitions[$name]['key'])] = '';
                 }
             }
         }
@@ -250,9 +251,10 @@ final class Acf_Writer
         // ACF returns false, not an empty array, when there are no errors.
         $acf_errors = acf_get_validation_errors();
         foreach (is_array($acf_errors) ? $acf_errors : [] as $err) {
+            $err = Value::lookup($err);
             $errors[] = [
-                'field' => $this->input_to_name((string) ($err['input'] ?? '')),
-                'message' => wp_strip_all_tags((string) ($err['message'] ?? 'Invalid value')),
+                'field' => $this->input_to_name(Value::str($err['input'] ?? '')),
+                'message' => wp_strip_all_tags(Value::str($err['message'] ?? 'Invalid value')),
             ];
         }
 
@@ -264,11 +266,12 @@ final class Acf_Writer
         // alone). The admin form's media picker checks these; ACF does not re-check on save.
         foreach (array_keys($values_by_name) as $name) {
             $def = $definitions[$name] ?? null;
-            if (! $def || ! in_array($def['type'], ['image', 'gallery'], true) || ! array_key_exists($def['key'], $merged)) {
+            if (! $def || ! in_array($def['type'], ['image', 'gallery'], true) || ! array_key_exists(Value::key($def['key']), $merged)) {
                 continue;
             }
 
-            foreach ($def['type'] === 'gallery' ? (array) $merged[$def['key']] : [$merged[$def['key']]] as $image) {
+            $sent = $merged[Value::key($def['key'])];
+            foreach ($def['type'] === 'gallery' ? (array) $sent : [$sent] as $image) {
                 $problem = Acf_Schema::image_size_problem($def, $image);
                 if ($problem) {
                     $errors[] = [
@@ -332,7 +335,7 @@ final class Acf_Writer
      * Plain post write for installs without ACF (post fields only).
      *
      * @param  array<mixed>  $post_fields
-     * @param  callable|null  $after_save
+     * @param  mixed  $after_save  Called when it is callable.
      * @return array<mixed>|WP_Error
      */
     private function write_without_acf(string $post_type, int $post_id, array $post_fields, bool $dry_run, $after_save)
@@ -397,7 +400,7 @@ final class Acf_Writer
     }
 
     /**
-     * @param  array<mixed>  $definitions
+     * @param  array<array<mixed>>  $definitions
      * @param  array<mixed>  $written_names
      * @return array<mixed>|WP_Error
      */
@@ -511,7 +514,7 @@ final class Acf_Writer
                         continue;
                     }
 
-                    $r = $this->resolver->term($taxonomy, $item);
+                    $r = $this->resolver->term(Value::expect_string($taxonomy), $item);
                     if (is_wp_error($r)) {
                         $errors[] = [
                             'field' => $path,
@@ -538,7 +541,7 @@ final class Acf_Writer
                         continue;
                     }
 
-                    $r = $this->resolver->post($types, $item);
+                    $r = $this->resolver->post(Value::strings($types), $item);
                     if (is_wp_error($r)) {
                         $errors[] = [
                             'field' => $path,
@@ -611,17 +614,19 @@ final class Acf_Writer
                     $value = ['url' => $value];
                 }
 
+                $value = Value::lookup($value);
+
                 return [
-                    'title' => (string) ($value['title'] ?? ''),
-                    'url' => esc_url_raw((string) ($value['url'] ?? '')),
-                    'target' => (string) ($value['target'] ?? ''),
+                    'title' => Value::str($value['title'] ?? ''),
+                    'url' => esc_url_raw(Value::str($value['url'] ?? '')),
+                    'target' => Value::str($value['target'] ?? ''),
                 ];
 
             case 'checkbox':
                 // Nothing checked: the admin form posts its hidden "" input, and ACF stores "".
                 $checked = array_values(
                     array_filter(
-                        array_map(strval(...), (array) $value),
+                        Value::strings((array) $value),
                         static fn (string $v): bool => $v !== ''
                     )
                 );
@@ -630,23 +635,23 @@ final class Acf_Writer
 
             case 'select':
                 if (! empty($field['multiple'])) {
-                    return array_map(strval(...), (array) $value);
+                    return Value::strings((array) $value);
                 }
 
                 return is_scalar($value) ? (string) $value : '';
 
             case 'google_map':
-                return is_array($value) ? $value : ['address' => (string) $value];
+                return is_array($value) ? $value : ['address' => Value::str($value)];
 
             case 'wysiwyg':
-                return wp_kses_post((string) $value);
+                return wp_kses_post(Value::str($value));
 
             default:
                 if (is_array($value)) {
                     return $value;
                 }
 
-                return is_null($value) ? '' : (string) $value;
+                return Value::str($value);
         }
     }
 
@@ -660,11 +665,12 @@ final class Acf_Writer
     {
         $by_name = [];
         foreach ($sub_fields as $sub) {
+            $sub = Value::expect_array($sub);
             if (in_array($sub['type'], Acf_Schema::LAYOUT_TYPES, true)) {
                 continue;
             }
 
-            $by_name[$sub['name']] = $sub;
+            $by_name[Value::key($sub['name'])] = $sub;
         }
 
         $out = [];
@@ -680,7 +686,7 @@ final class Acf_Writer
 
             $conv = $this->to_key_value($by_name[$name], $value, $errors, "{$path}.{$name}");
             if ($conv !== null) {
-                $out[$by_name[$name]['key']] = $conv;
+                $out[Value::key($by_name[$name]['key'])] = $conv;
             }
         }
 
@@ -692,7 +698,7 @@ final class Acf_Writer
     /* ------------------------------------------------------------------ */
 
     /**
-     * @param  array<mixed>  $definitions
+     * @param  array<array<mixed>>  $definitions
      * @param  array<mixed>  $values_by_key
      * @param  array<mixed>  $errors
      * @param  array<mixed>  $skip
@@ -701,7 +707,7 @@ final class Acf_Writer
     {
         $by_key = [];
         foreach ($definitions as $f) {
-            $by_key[$f['key']] = $f;
+            $by_key[Value::key($f['key'])] = $f;
         }
 
         foreach ($definitions as $name => $field) {
@@ -715,7 +721,7 @@ final class Acf_Writer
                 continue;
             }
 
-            $v = $values_by_key[$field['key']] ?? null;
+            $v = $values_by_key[Value::key($field['key'])] ?? null;
             if (self::is_empty_value($v)) {
                 $errors[] = [
                     'field' => $name,
@@ -796,13 +802,15 @@ final class Acf_Writer
     {
         $sub_by_key = $by_key;
         foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-            $sub_by_key[$sub['key']] = $sub;
+            $sub = Value::expect_array($sub);
+            $sub_by_key[Value::key($sub['key'])] = $sub;
         }
 
         $siblings = array_merge($context, $values);
         $subs = [];
         foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-            $subs[$sub['key']] = $sub;
+            $sub = Value::expect_array($sub);
+            $subs[Value::key($sub['key'])] = $sub;
         }
 
         $out = [];
@@ -859,24 +867,27 @@ final class Acf_Writer
         foreach ($logic as $group) {
             $all = true;
             foreach ((array) $group as $rule) {
+                $rule = Value::lookup($rule);
                 $target = $rule['field'] ?? '';
+                $at = Value::key($target);
                 // ACF's form drops a rule whose target field does not exist; a group left empty passes.
-                if (! isset($by_key[$target]) && function_exists('acf_get_field') && ! acf_get_field($target)) {
+                if (! isset($by_key[$at]) && function_exists('acf_get_field') && ! acf_get_field($target)) {
                     continue;
                 }
 
                 $op = $rule['operator'] ?? '==';
-                $want = (string) ($rule['value'] ?? '');
-                $have = $values[$target] ?? null;
+                $want = Value::str($rule['value'] ?? '');
+                $have = $values[$at] ?? null;
                 // Fall back to the target field's default when the caller omitted it.
-                if ($have === null && isset($by_key[$target]['default_value'])) {
-                    $have = $by_key[$target]['default_value'];
+                $definition = Value::lookup($by_key[$at] ?? null);
+                if ($have === null && isset($definition['default_value'])) {
+                    $have = $definition['default_value'];
                 }
 
-                $have_s = is_array($have) ? $have : (string) $have;
+                $have_s = is_array($have) ? $have : Value::str($have);
                 $ok = match ($op) {
-                    '==' => is_array($have_s) ? in_array($want, array_map(strval(...), $have_s), true) : ($have_s === $want),
-                    '!=' => is_array($have_s) ? ! in_array($want, array_map(strval(...), $have_s), true) : ($have_s !== $want),
+                    '==' => is_array($have_s) ? in_array($want, Value::strings($have_s), true) : ($have_s === $want),
+                    '!=' => is_array($have_s) ? ! in_array($want, Value::strings($have_s), true) : ($have_s !== $want),
                     '==empty' => self::is_empty_value($have),
                     '!=empty' => ! self::is_empty_value($have),
                     '==contains' => is_string($have_s) && str_contains($have_s, $want),
@@ -941,15 +952,15 @@ final class Acf_Writer
 
     /**
      * @param  array<mixed>  $values_by_key
-     * @param  array<mixed>  $definitions
+     * @param  array<array<mixed>>  $definitions
      * @return array<mixed>
      */
     private function keys_to_names(array $values_by_key, array $definitions): array
     {
         $names = [];
         foreach ($definitions as $name => $field) {
-            if (array_key_exists($field['key'], $values_by_key)) {
-                $names[$name] = $values_by_key[$field['key']];
+            if (array_key_exists(Value::key($field['key']), $values_by_key)) {
+                $names[$name] = $values_by_key[Value::key($field['key'])];
             }
         }
 
