@@ -65,3 +65,5 @@ trait FindADocTables
         self::$find_a_doc_tables_created = [];
     }
 }
+
+// cspell:ignore LONGTEXT InnoDB wpdb
