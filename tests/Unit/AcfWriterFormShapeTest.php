@@ -245,6 +245,65 @@ final class AcfWriterFormShapeTest extends UnitTestCase
         $this->assertSame(['1', '2'], $this->convert($f, [1, 2]), 'numbers posted as text');
     }
 
+    /**
+     * @return void
+     */
+    public function test_checkbox_choice_that_is_an_array_is_stored_as_the_word_array_with_a_user_level_warning(): void
+    {
+        $f = ['key' => 'field_c', 'name' => 'c', 'type' => 'checkbox'];
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        });
+
+        try {
+            $stored = $this->convert($f, ['a', ['b']]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertSame(['a', 'Array'], $stored);
+        $this->assertSame([[E_USER_WARNING, 'Array to string conversion']], $warnings);
+    }
+
+    /**
+     * @return void
+     */
+    public function test_checkbox_choice_that_is_an_object_is_refused_by_type(): void
+    {
+        $f = ['key' => 'field_c', 'name' => 'c', 'type' => 'checkbox'];
+
+        $this->expectException(\Error::class);
+        $this->expectExceptionMessage('Value of type stdClass could not be converted to string');
+
+        $this->convert($f, ['a', new \stdClass]);
+    }
+
+    /**
+     * @return void
+     */
+    public function test_rule_value_that_is_an_array_reads_as_the_word_array_with_a_user_level_warning(): void
+    {
+        $field = ['key' => 'field_x', 'type' => 'text', 'conditional_logic' => [[['field' => 'field_q', 'operator' => '==', 'value' => ['1']]]]];
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        });
+
+        try {
+            $met = Acf_Writer::conditions_met($field, ['field_q' => 'Array'], []);
+        } finally {
+            restore_error_handler();
+        }
+
+        $this->assertTrue($met);
+        $this->assertSame([[E_USER_WARNING, 'Array to string conversion']], $warnings);
+    }
+
     /* conditions_met: rules on fields that do not exist ------------------ */
 
     /**
