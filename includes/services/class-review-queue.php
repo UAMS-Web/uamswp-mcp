@@ -382,7 +382,7 @@ final class Review_Queue
             return self::audit('approve-change', $id, new WP_Error('uamswp_change', "Change #{$id} is not waiting for review."));
         }
 
-        $ability = function_exists('wp_get_ability') ? wp_get_ability($row['ability']) : null;
+        $ability = function_exists('wp_get_ability') ? wp_get_ability(Value::str($row['ability'])) : null;
         if (! $ability) {
             $tool = Value::str($row['ability']);
 
