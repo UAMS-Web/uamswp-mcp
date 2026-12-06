@@ -616,7 +616,10 @@ final class Provider_Gate
      */
     private function short($v): string
     {
-        $s = is_array($v) ? (string) wp_json_encode($v) : (string) $v;
+        $s = is_array($v) ? wp_json_encode($v) : (string) $v;
+        if ($s === false) {
+            return 'UNENCODABLE';
+        }
 
         return mb_strlen($s) > 60 ? mb_substr($s, 0, 57).'...' : $s;
     }
