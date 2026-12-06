@@ -40,8 +40,8 @@ final class Change_Journal
      * AI-assisted marker (the audit log writes it just after the change), and caches other plugins
      * rewrite on their own, for example when a record's edit screen opens (#66).
      *
-     * SEOPress's content-analysis caches, checked in the UAMSWP SEOPress builds on uamshealth.com
-     * (5.5.1, Pro 5.5) and uamshealth.dev (7.6.1, Pro 7.6.1):
+     * SEOPress's content-analysis caches, checked in the UAMSWP SEOPress builds 5.5.1 (Pro 5.5)
+     * and 7.6.1 (Pro 7.6.1):
      * - _seopress_analysis_data: written when the edit screen renders its analysis (5.5.1 and 7.6.1;
      *   measured on a provider, October 8, 2026), and deleted by 7.6.1's analysis REST call.
      * - _seopress_content_analysis_api: the REST call's copy (written by 5.5.1 and 7.6.1, deleted by
