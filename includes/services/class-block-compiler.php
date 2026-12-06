@@ -759,7 +759,7 @@ final class Block_Compiler
             esc_html($text)
         );
         if ($html === null) {
-            throw new \RuntimeException('Inline Markdown could not be converted: '.preg_last_error_msg());
+            throw new \RuntimeException('Inline Markdown could not be converted: '.preg_last_error_msg()); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- PHP's own error text, not output.
         }
 
         return $html;
