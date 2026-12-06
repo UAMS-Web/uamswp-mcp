@@ -114,9 +114,12 @@ final class Content_Reader
                 $rows = [];
                 foreach (is_array($raw) ? $raw : [] as $row) {
                     $r = [];
+                    $cells = Value::lookup($row);
                     foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                        if (isset($row[$sub['key']])) {
-                            $r[$sub['name']] = self::format_value($sub, $row[$sub['key']], $full);
+                        $sub = Value::expect_array($sub);
+                        $key = Value::key($sub['key']);
+                        if (isset($cells[$key])) {
+                            $r[Value::key($sub['name'])] = self::format_value($sub, $cells[$key], $full);
                         }
                     }
 
@@ -128,17 +131,19 @@ final class Content_Reader
             case 'clone':
                 $g = [];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    if (is_array($raw) && isset($raw[$sub['key']])) {
-                        $g[$sub['name']] = self::format_value($sub, $raw[$sub['key']], $full);
+                    $sub = Value::expect_array($sub);
+                    $key = Value::key($sub['key']);
+                    if (is_array($raw) && isset($raw[$key])) {
+                        $g[Value::key($sub['name'])] = self::format_value($sub, $raw[$key], $full);
                     }
                 }
 
                 return $g;
             case 'taxonomy':
-                $ids = array_filter(array_map(intval(...), (array) $raw));
+                $ids = array_filter(array_map(Value::int(...), (array) $raw));
                 $ts = [];
                 foreach ($ids as $id) {
-                    $t = get_term($id, $field['taxonomy']);
+                    $t = get_term($id, Value::scalar($field['taxonomy']));
                     if ($t && ! is_wp_error($t)) {
                         $ts[] = [
                             'id' => $t->term_id,
@@ -151,7 +156,7 @@ final class Content_Reader
                 return in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true) ? $ts : ($ts[0] ?? null);
             case 'post_object':
             case 'relationship':
-                $ids = array_filter(array_map(intval(...), (array) $raw));
+                $ids = array_filter(array_map(Value::int(...), (array) $raw));
                 $ps = [];
                 foreach ($ids as $id) {
                     $ps[] = [
@@ -167,14 +172,14 @@ final class Content_Reader
                 return $multi ? $ps : ($ps[0] ?? null);
             case 'image':
             case 'file':
-                return self::image((int) $raw);
+                return self::image(Value::int($raw));
             case 'gallery':
-                return array_map([self::class, 'image'], array_map(intval(...), (array) $raw));
+                return array_map([self::class, 'image'], array_map(Value::int(...), (array) $raw));
             case 'true_false':
                 return (bool) $raw;
             case 'wysiwyg':
             case 'textarea':
-                return self::text((string) $raw, $full);
+                return self::text(Value::str($raw), $full);
             case 'flexible_content':
                 return is_array($raw) ? [
                     'layouts' => count($raw),
@@ -197,7 +202,7 @@ final class Content_Reader
         return [
             'id' => $id,
             'url' => wp_get_attachment_url($id),
-            'alt' => (string) get_post_meta($id, '_wp_attachment_image_alt', true),
+            'alt' => Value::str(get_post_meta($id, '_wp_attachment_image_alt', true)),
         ];
     }
 
