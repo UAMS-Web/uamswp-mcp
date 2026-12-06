@@ -4,6 +4,7 @@ namespace UamswpMcp\Tests\Integration;
 
 use UAMSWP\MCP\Services\Change_Journal;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
+use UamswpMcp\Tests\Support\SetsAsideSiteTables;
 
 /**
  * Change_Journal and the custom tables of ACF Custom Database Tables: a
@@ -25,9 +26,13 @@ use UamswpMcp\Tests\Support\IntegrationTestCase;
  */
 final class ChangeJournalTablesTest extends IntegrationTestCase {
 
+	use SetsAsideSiteTables;
+
+	private const TABLES = array( 'uamswp_physicians', 'uamswp_locations' );
+
 	public static function wpSetUpBeforeClass(): void {
 		global $wpdb;
-		self::drop_tables();
+		self::set_aside_site_tables( self::TABLES );
 		$charset = $wpdb->get_charset_collate();
 		// phpcs:disable WordPress.DB
 		$wpdb->query( "CREATE TABLE {$wpdb->prefix}uamswp_physicians ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, physician_npi VARCHAR(20) NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
@@ -36,14 +41,11 @@ final class ChangeJournalTablesTest extends IntegrationTestCase {
 	}
 
 	public static function wpTearDownAfterClass(): void {
-		self::drop_tables();
-	}
-
-	private static function drop_tables(): void {
 		global $wpdb;
-		foreach ( array( 'uamswp_physicians', 'uamswp_locations' ) as $t ) {
+		foreach ( self::TABLES as $t ) {
 			$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}{$t}" ); // phpcs:ignore WordPress.DB
 		}
+		self::restore_site_tables();
 	}
 
 	public function test_a_snapshot_holds_each_tables_row_and_restore_writes_it_back(): void {
