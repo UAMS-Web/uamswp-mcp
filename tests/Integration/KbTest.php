@@ -46,7 +46,7 @@ final class KbTest extends IntegrationTestCase {
 		}
 	}
 
-	/** FAQ answers are compiled, which runs the UAMS 2020 theme's old allowed_block_types hook; see BlockCompilerTest. */
+	/** FAQ answers are compiled, which runs an older UAMS 2020 theme's allowed_block_types hook; see BlockCompilerTest. */
 	private function expect_theme_notice(): void {
 		if ( has_filter( 'allowed_block_types' ) ) {
 			$this->setExpectedDeprecated( 'allowed_block_types' );
@@ -399,8 +399,11 @@ final class KbTest extends IntegrationTestCase {
 	public function test_create_faq_returns_a_compile_error_and_saves_nothing(): void {
 		$this->expect_theme_notice();
 		$only_headings = static fn () => array( 'core/heading' );
-		add_filter( 'allowed_block_types_all', $only_headings, 99 );
-		add_filter( 'allowed_block_types', $only_headings, 99 ); // The theme answers on the old hook, after the new one.
+		$old_hook = has_filter( 'allowed_block_types' ); // Read before this test adds its own filter.
+		add_filter( 'allowed_block_types_all', $only_headings, 999 ); // After the UAMS 2020 theme's list at 100 and 110.
+		if ( $old_hook ) {
+			add_filter( 'allowed_block_types', $only_headings, 99 ); // An older theme answers on the old hook, after the new one.
+		}
 
 		$r = Kb::create_faq( array( 'question' => 'Blocked?', 'answer' => 'A paragraph.', 'category' => 'Anything' ) );
 

@@ -76,7 +76,7 @@ final class Audit_Log
 
     /**
      * Record a call that was refused before it ran: permission denied or invalid input. WordPress
-     * 7.1 reports these through wp_ability_invoked; 7.0 (uamshealth.com production) has no such
+     * 7.1 reports these through wp_ability_invoked; 7.0 has no such
      * hook, so the permission check and the MCP result filter call this. Once per ability per
      * request, so a call is never logged twice.
      *

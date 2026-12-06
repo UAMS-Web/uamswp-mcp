@@ -327,7 +327,7 @@ final class People
         $saved_post = $_POST; // phpcs:ignore WordPress.Security.NonceVerification
         $_POST = [];
         remove_action('save_post_uamspeople', 'uamspeople_save_info');
-        // People Showcase 2.2.6.4 (still on uamshealth.com) writes the entry's page template from the
+        // People Showcase 2.2.6.4, the released version, writes the entry's page template from the
         // request on every save, because its nonce check never fails, so an empty request blanks it.
         // Its main branch (August 24, 2026) only writes it when the edit form sent one. Keep it.
         $template = $post_id && metadata_exists('post', $post_id, self::TEMPLATE_META) ? get_post_meta($post_id, self::TEMPLATE_META, true) : null;
