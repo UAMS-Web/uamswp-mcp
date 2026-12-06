@@ -115,7 +115,7 @@ final class Review_Queue
         $short = self::short_name($ability);
         $ids = [];
         if (self::holdable($ability) && ! empty($input['post_id'])) {
-            $ids[] = (int) $input['post_id'];
+            $ids[] = Value::int($input['post_id']);
         }
 
         if (self::links($ability)) {
@@ -123,13 +123,13 @@ final class Review_Queue
         }
 
         if ($short === 'reorder-people') {
-            $ids = array_merge($ids, array_map(intval(...), (array) ($input['ordered_ids'] ?? [])));
+            $ids = array_merge($ids, array_map(Value::int(...), (array) ($input['ordered_ids'] ?? [])));
         }
 
         if ($short === 'link-content') {
             $r = new Reference_Resolver;
             foreach (['from', 'to'] as $side) {
-                $id = $r->post([(string) ($input[$side.'_type'] ?? '')], $input[$side] ?? '');
+                $id = $r->post([Value::str($input[$side.'_type'] ?? '')], $input[$side] ?? '');
                 if (! is_wp_error($id)) {
                     $ids[] = (int) $id;
                 }
@@ -143,8 +143,8 @@ final class Review_Queue
             )
         );
         // Publishing (or scheduling) a draft makes it live too.
-        if (! $live && $short === 'set-status' && in_array((string) ($input['status'] ?? ''), self::LIVE, true) && ! empty($input['post_id'])) {
-            $live[] = (int) $input['post_id'];
+        if (! $live && $short === 'set-status' && in_array(Value::str($input['status'] ?? ''), self::LIVE, true) && ! empty($input['post_id'])) {
+            $live[] = Value::int($input['post_id']);
         }
 
         return $live;
@@ -172,7 +172,7 @@ final class Review_Queue
 
         $defs = Acf_Schema::fields_for(['post_type' => $type]);
         $edges = Clinical::edge_fields()[$type] ?? [];
-        $post_id = (int) ($input['post_id'] ?? 0);
+        $post_id = Value::int($input['post_id'] ?? 0);
         $resolver = new Reference_Resolver;
         $ids = [];
         foreach ($fields as $name => $value) {
@@ -188,7 +188,7 @@ final class Review_Queue
                     continue;
                 }
 
-                $id = $resolver->post($types, $ref);
+                $id = $resolver->post(Value::strings($types), $ref);
                 if (! is_wp_error($id)) {
                     $ids[] = (int) $id;
                 }
@@ -196,7 +196,7 @@ final class Review_Queue
 
             if ($post_id) {
                 $current = isset($def['key']) && function_exists('get_field') ? get_field($def['key'], $post_id, false) : get_post_meta($post_id, $name, true);
-                $ids = array_merge($ids, array_map(intval(...), (array) $current));
+                $ids = array_merge($ids, array_map(Value::int(...), (array) $current));
             }
         }
 
@@ -220,7 +220,7 @@ final class Review_Queue
      * Store a call for review instead of applying it.
      *
      * @param  array<mixed>  $input
-     * @param  array<mixed>  $targets
+     * @param  int[]  $targets
      * @param  mixed  $preview  The dry-run result.
      * @return array<mixed>
      */
@@ -241,7 +241,7 @@ final class Review_Queue
         );
         $id = (int) $wpdb->insert_id;
         $titles = array_map(
-            static fn ($t): string => '#'.$t.' '.get_the_title($t),
+            static fn (int $t): string => '#'.$t.' '.get_the_title($t),
             $targets
         );
 
@@ -258,7 +258,7 @@ final class Review_Queue
      * Record an applied call and its journal. Returns the change ID, or 0 when nothing changed.
      *
      * @param  array<mixed>  $input
-     * @param  array<mixed>  $journal
+     * @param  array{before: array<int, array<mixed>>, created: int[], after?: array<int, string>, custom_tables?: bool}  $journal  As Change_Journal::finish() returns it.
      */
     public static function record_applied(string $ability, array $input, array $journal): int
     {
@@ -322,18 +322,18 @@ final class Review_Queue
         }
 
         return [
-            'change_id' => (int) $row['id'],
-            'ability' => (string) $row['ability'],
-            'status' => (string) $row['status'],
-            'targets' => array_values(array_filter(array_map(intval(...), explode(',', (string) $row['target_ids'])))),
-            'submitted_by' => (int) $row['user_id'],
-            'submitted_at_utc' => (string) $row['created_at'],
-            'reviewed_by' => (int) $row['reviewed_by'],
-            'reviewed_at_utc' => (string) $row['reviewed_at'],
-            'undone_by' => (int) $row['undone_by'],
-            'undone_at_utc' => (string) $row['undone_at'],
+            'change_id' => Value::int($row['id']),
+            'ability' => Value::str($row['ability']),
+            'status' => Value::str($row['status']),
+            'targets' => array_values(array_filter(array_map(intval(...), explode(',', Value::str($row['target_ids']))))),
+            'submitted_by' => Value::int($row['user_id']),
+            'submitted_at_utc' => Value::str($row['created_at']),
+            'reviewed_by' => Value::int($row['reviewed_by']),
+            'reviewed_at_utc' => Value::str($row['reviewed_at']),
+            'undone_by' => Value::int($row['undone_by']),
+            'undone_at_utc' => Value::str($row['undone_at']),
             // Set only by reject() (the reviewer's reason) and a failed approve() (the tool's error).
-            'review_note' => (string) $row['message'],
+            'review_note' => Value::str($row['message']),
         ];
     }
 
@@ -349,7 +349,7 @@ final class Review_Queue
 
         $row = self::get($id);
 
-        return $row !== null && (int) $row['user_id'] === get_current_user_id();
+        return $row !== null && Value::int($row['user_id']) === get_current_user_id();
     }
 
     /**
@@ -384,13 +384,15 @@ final class Review_Queue
 
         $ability = function_exists('wp_get_ability') ? wp_get_ability($row['ability']) : null;
         if (! $ability) {
-            return self::audit('approve-change', $id, new WP_Error('uamswp_change', "The tool {$row['ability']} is not available."));
+            $tool = Value::str($row['ability']);
+
+            return self::audit('approve-change', $id, new WP_Error('uamswp_change', "The tool {$tool} is not available."));
         }
 
         $reviewer = get_current_user_id();
-        $input = (array) json_decode((string) $row['input'], true);
+        $input = (array) json_decode(Value::str($row['input']), true);
         self::$approving = $id;
-        wp_set_current_user((int) $row['user_id']);
+        wp_set_current_user(Value::int($row['user_id']));
         try {
             $result = $ability->execute($input);
         } finally {
@@ -482,10 +484,10 @@ final class Review_Queue
             return [];
         }
 
-        $journal = maybe_unserialize($row['journal']);
+        $journal = Value::lookup(Value::unserialized($row['journal']));
         $changed = [];
         foreach ((array) ($journal['after'] ?? []) as $post_id => $hash) {
-            if (! Change_Journal::unchanged((int) $post_id, (string) $hash)) {
+            if (! Change_Journal::unchanged((int) $post_id, Value::str($hash))) {
                 $changed[] = (int) $post_id;
             }
         }
@@ -515,13 +517,13 @@ final class Review_Queue
             return null;
         }
 
-        $journal = (array) maybe_unserialize($row['journal']);
+        $journal = (array) Value::unserialized($row['journal']);
         if (! ($journal['custom_tables'] ?? true)) {
             return null;
         }
 
         foreach ((array) ($journal['before'] ?? []) as $snap) {
-            foreach ((array) ($snap['tables'] ?? []) as $table_row) {
+            foreach ((array) (Value::lookup($snap)['tables'] ?? []) as $table_row) {
                 if (is_array($table_row)) {
                     return 'It was made while ACF Custom Database Tables kept provider and location values, and that plugin has since been turned off. Undoing it would put back out-of-date values. Edit the records by hand instead.';
                 }
@@ -534,7 +536,7 @@ final class Review_Queue
     /**
      * Put every touched post back as it was, and trash posts the change created.
      *
-     * @return array<mixed>|WP_Error what was restored
+     * @return array{restored: list<int>, trashed: list<int>}|WP_Error what was restored
      */
     public static function undo(int $id, bool $even_if_changed = false): WP_Error|array
     {
@@ -554,12 +556,12 @@ final class Review_Queue
             return self::audit('undo-change', $id, new WP_Error('uamswp_changed_since', 'These records changed after the AI change: '.implode(', ', $changed).'. Undo would also remove those later edits.', ['changed' => $changed]));
         }
 
-        $journal = maybe_unserialize($row['journal']);
+        $journal = Value::lookup(Value::unserialized($row['journal']));
         $trashed = [];
         foreach ((array) ($journal['created'] ?? []) as $post_id) {
-            if (get_post((int) $post_id) && get_post_status((int) $post_id) !== 'trash') {
-                wp_trash_post((int) $post_id);
-                $trashed[] = (int) $post_id;
+            if (get_post(Value::int($post_id)) && get_post_status(Value::int($post_id)) !== 'trash') {
+                wp_trash_post(Value::int($post_id));
+                $trashed[] = Value::int($post_id);
             }
         }
 
