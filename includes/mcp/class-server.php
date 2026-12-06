@@ -11,6 +11,7 @@ use UAMSWP\MCP\Abilities\Registry;
 use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Review_Queue;
+use UAMSWP\MCP\Services\Value;
 use WP\MCP\Core\McpAdapter;
 use WP\MCP\Infrastructure\ErrorHandling\ErrorLogMcpErrorHandler;
 use WP\MCP\Transport\HttpTransport;
@@ -115,7 +116,7 @@ final class Server
             return current_user_can('manage_options') ? null : 'Only administrators can use these tools on this site until a site administrator lists other people in Settings > UAMSWP MCP.';
         }
 
-        return in_array(get_current_user_id(), array_map(intval(...), $allowed), true) ? null : 'Your account is not on the list of people who may use these tools on this site. A site administrator can add it in Settings > UAMSWP MCP.';
+        return in_array(get_current_user_id(), array_map(Value::int(...), Value::expect_array($allowed)), true) ? null : 'Your account is not on the list of people who may use these tools on this site. A site administrator can add it in Settings > UAMSWP MCP.';
     }
 
     /** Whether a request to this server is being handled: only then does a refused tool say why. */

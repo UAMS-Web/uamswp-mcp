@@ -15,17 +15,21 @@ use UAMSWP\MCP\Services\Acf_Schema;
 use UAMSWP\MCP\Services\Acf_Writer;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Reference_Resolver;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class Clinical
 {
     /**
      * Per-type configuration. "derived" fields are computed by Find-a-Doc on save and are
      * rejected as input; "caps" name the capability family; "notes" go into descriptions.
      *
-     * @return array<mixed>
+     * @return array<string, array{label: string, derived: list<string>, notes: string, slugs: array<string, list<string>>, form_posts?: list<string>, no_parent?: bool, warn?: list<string>}>
      */
     public static function types(): array
     {
@@ -80,7 +84,7 @@ final class Clinical
     }
 
     /**
-     * @return array<mixed>
+     * @return list<string>
      */
     public static function rejected_fields(string $type): array
     {
@@ -93,7 +97,7 @@ final class Clinical
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, list<string>>
      */
     public static function load_bearing_slugs(string $type): array
     {
@@ -101,15 +105,15 @@ final class Clinical
     }
 
     /**
-     * @return array<mixed>
+     * @return array{edit: string, publish: string}
      */
     private static function caps(string $type): array
     {
         $obj = get_post_type_object($type);
 
         return $obj ? [
-            'edit' => $obj->cap->edit_posts,
-            'publish' => $obj->cap->publish_posts,
+            'edit' => Value::str($obj->cap->edit_posts),
+            'publish' => Value::str($obj->cap->publish_posts),
         ] : [
             'edit' => 'edit_posts',
             'publish' => 'publish_posts',
@@ -117,7 +121,7 @@ final class Clinical
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -228,7 +232,7 @@ final class Clinical
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, array<string, string>>
      */
     public static function edge_fields(): array
     {
@@ -297,7 +301,7 @@ final class Clinical
                     'post_type' => $type,
                     'post_status' => 'any',
                     'meta_key' => '_uamswp_mcp_client_token', // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
-                    'meta_value' => sanitize_text_field($in['client_token']), // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
+                    'meta_value' => sanitize_text_field(Value::text($in['client_token'])), // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
                     'fields' => 'ids',
                     'posts_per_page' => 1,
                 ]
@@ -308,19 +312,19 @@ final class Clinical
         }
 
         if (isset($in['title'])) {
-            $post['post_title'] = sanitize_text_field($in['title']);
+            $post['post_title'] = sanitize_text_field(Value::text($in['title']));
         }
 
         if (isset($in['slug'])) {
-            $post['post_name'] = sanitize_title($in['slug']);
+            $post['post_name'] = sanitize_title(Value::scalar($in['slug']));
         }
 
         if (isset($in['excerpt']) && post_type_supports($type, 'excerpt')) {
-            $post['post_excerpt'] = sanitize_textarea_field($in['excerpt']);
+            $post['post_excerpt'] = sanitize_textarea_field(Value::text($in['excerpt']));
         }
 
         if (isset($in['menu_order'])) {
-            $post['menu_order'] = (int) $in['menu_order'];
+            $post['menu_order'] = Value::int($in['menu_order']);
         }
 
         if (isset($in['parent']) && empty($cfg['no_parent'])) {
@@ -349,7 +353,7 @@ final class Clinical
             }
         }
 
-        $token = ! empty($in['client_token']) ? sanitize_text_field($in['client_token']) : '';
+        $token = ! empty($in['client_token']) ? sanitize_text_field(Value::text($in['client_token'])) : '';
         $writer = new Acf_Writer($resolver);
         $result = $writer->write(
             [
@@ -373,7 +377,7 @@ final class Clinical
             ]
         );
         if (is_array($result)) {
-            $result['warnings'] = array_merge($result['warnings'] ?? [], $warnings);
+            $result['warnings'] = array_merge(Value::expect_array($result['warnings'] ?? []), $warnings);
         }
 
         return $result;
@@ -387,8 +391,8 @@ final class Clinical
     {
         $resolver = new Reference_Resolver;
         $edges = self::edge_fields();
-        $ft = (string) $in['from_type'];
-        $tt = (string) $in['to_type'];
+        $ft = Value::str($in['from_type']);
+        $tt = Value::str($in['to_type']);
         $field = $edges[$ft][$tt] ?? null;
         if (! $field) {
             return new WP_Error('uamswp_no_edge', "No relationship field from {$ft} to {$tt}.");
@@ -413,7 +417,7 @@ final class Clinical
             return new WP_Error('uamswp_no_field', "Field {$field} is not defined on {$ft}.");
         }
 
-        $current = array_map(intval(...), (array) get_field($defs[$field]['key'], $from, false));
+        $current = array_map(Value::int(...), (array) get_field($defs[$field]['key'], $from, false));
         $current = array_values(array_filter($current));
         // Links to posts that no longer exist are dropped, as the admin form drops them on save;
         // otherwise one deleted record would block every change to this field.
@@ -424,7 +428,7 @@ final class Clinical
             )
         );
         $current = array_values(array_diff($current, $missing));
-        $action = (string) ($in['action'] ?? 'add');
+        $action = Value::str($in['action'] ?? 'add');
         $next = $action === 'remove' ? array_values(array_diff($current, [$to])) : array_values(array_unique(array_merge($current, [$to])));
         $multi = $defs[$field]['type'] === 'relationship' || ! empty($defs[$field]['multiple']);
         $value = $multi ? $next : ($next[0] ?? '');

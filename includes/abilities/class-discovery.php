@@ -15,14 +15,18 @@ use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Plain_Search;
 use UAMSWP\MCP\Services\Reference_Resolver;
 use UAMSWP\MCP\Services\Review_Queue;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class Discovery
 {
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -293,7 +297,7 @@ final class Discovery
     {
         if (! empty($in['block'])) {
             // Strip an "acf/" prefix, not the letters a, c, f and "/": ltrim() turned "cta" into "ta".
-            $short = (string) $in['block'];
+            $short = Value::str($in['block']);
             $name = 'acf/'.(str_starts_with($short, 'acf/') ? substr($short, 4) : $short);
             if (! \WP_Block_Type_Registry::get_instance()->is_registered($name)) {
                 return new WP_Error('uamswp_no_block', 'Unknown block. Registered: '.implode(', ', Block_Compiler::acf_block_names()));
@@ -307,7 +311,7 @@ final class Discovery
         }
 
         if (! empty($in['taxonomy'])) {
-            $tax = (string) $in['taxonomy'];
+            $tax = Value::str($in['taxonomy']);
             $obj = get_taxonomy($tax);
             if (! $obj) {
                 return new WP_Error('uamswp_no_taxonomy', "Taxonomy {$tax} is not registered.");
@@ -322,7 +326,7 @@ final class Discovery
             ];
         }
 
-        $type = (string) ($in['post_type'] ?? 'page');
+        $type = Value::str($in['post_type'] ?? 'page');
         if (! post_type_exists($type)) {
             return new WP_Error('uamswp_no_type', "Post type {$type} is not registered.");
         }
@@ -357,8 +361,9 @@ final class Discovery
         foreach ($logic as $group) {
             $rules = [];
             foreach ((array) $group as $rule) {
+                $rule = Value::lookup($rule);
                 $f = function_exists('acf_get_field') ? acf_get_field($rule['field'] ?? '') : null;
-                $rules[] = ($f ? $f['name'] : ($rule['field'] ?? '?')).' '.($rule['operator'] ?? '==').' '.($rule['value'] ?? '');
+                $rules[] = Value::str($f ? $f['name'] : ($rule['field'] ?? '?')).' '.Value::str($rule['operator'] ?? '==').' '.Value::str($rule['value'] ?? '');
             }
 
             $groups[] = implode(' AND ', $rules);
@@ -417,7 +422,7 @@ final class Discovery
      */
     public static function list_terms(array $in)
     {
-        $tax = (string) $in['taxonomy'];
+        $tax = Value::str($in['taxonomy']);
         if (! taxonomy_exists($tax)) {
             return new WP_Error('uamswp_no_taxonomy', "Taxonomy {$tax} is not registered on this site.");
         }
@@ -426,8 +431,8 @@ final class Discovery
             [
                 'taxonomy' => $tax,
                 'hide_empty' => false,
-                'number' => min(1000, (int) ($in['limit'] ?? 200)),
-                'search' => (string) ($in['search'] ?? ''),
+                'number' => min(1000, Value::int($in['limit'] ?? 200)),
+                'search' => Value::str($in['search'] ?? ''),
             ]
         );
         if (is_wp_error($terms)) {
@@ -455,18 +460,18 @@ final class Discovery
      */
     public static function search_content(array $in): WP_Error|array
     {
-        $type = (string) ($in['post_type'] ?? 'page');
+        $type = Value::str($in['post_type'] ?? 'page');
         if (! post_type_exists($type)) {
             return new WP_Error('uamswp_no_type', "Post type {$type} is not registered.");
         }
 
-        $query = trim((string) ($in['query'] ?? ''));
+        $query = trim(Value::str($in['query'] ?? ''));
         // Unpublished items only for types the user can edit, as get-content does per item.
         $statuses = self::can_edit_type($type) ? Plain_Search::content_statuses() : ['publish'];
         $args = [
             'post_type' => $type,
-            'post_status' => 'any' === ($in['status'] ?? 'any') ? $statuses : array_values(array_intersect((array) $in['status'], $statuses)),
-            'posts_per_page' => min(100, (int) ($in['limit'] ?? 20)),
+            'post_status' => 'any' === ($in['status'] ?? 'any') ? $statuses : array_values(array_intersect(Value::strings((array) $in['status']), $statuses)),
+            'posts_per_page' => min(100, Value::int($in['limit'] ?? 20)),
             'orderby' => $query === '' ? 'modified' : 'relevance',
             'order' => 'DESC',
             'no_found_rows' => true,
@@ -481,7 +486,7 @@ final class Discovery
         }
 
         if (isset($in['parent'])) {
-            $args['post_parent'] = (int) $in['parent'];
+            $args['post_parent'] = Value::int($in['parent']);
         }
 
         $q = new \WP_Query(Plain_Search::args($args));
@@ -521,7 +526,7 @@ final class Discovery
      */
     public static function get_content(array $in): WP_Error|array
     {
-        return Content_Reader::read((int) $in['post_id'], ! empty($in['full']));
+        return Content_Reader::read(Value::int($in['post_id']), ! empty($in['full']));
     }
 
     /**
@@ -532,7 +537,7 @@ final class Discovery
     {
         $r = new Reference_Resolver;
         if (! empty($in['taxonomy'])) {
-            $res = $r->term((string) $in['taxonomy'], $in['reference']);
+            $res = $r->term(Value::str($in['taxonomy']), $in['reference']);
 
             return is_wp_error($res) ? [
                 'resolved' => null,
@@ -541,7 +546,7 @@ final class Discovery
             ] : ['resolved' => $res];
         }
 
-        $res = $r->post(array_filter([(string) ($in['post_type'] ?? '')]), $in['reference']);
+        $res = $r->post(array_filter([Value::str($in['post_type'] ?? '')]), $in['reference']);
         $visible = (static fn ($id): bool => get_post_status((int) $id) === 'publish' || current_user_can('edit_post', (int) $id));
         if (is_wp_error($res)) {
             $cands = array_values(

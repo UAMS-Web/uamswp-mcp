@@ -16,10 +16,14 @@ namespace UAMSWP\MCP\Abilities;
 use UAMSWP\MCP\Services\Block_Compiler;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Reference_Resolver;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class People
 {
     const TYPE = 'uamspeople';
@@ -28,7 +32,7 @@ final class People
     const TEMPLATE_META = '_uamspeople_page_template';
 
     /**
-     * @return array<string,array<mixed>> field name (without _ps) => {key,label,type}
+     * @return array<array{key: string, label: string, type: string}> field name (without _ps) => {key,label,type}
      */
     public static function fields(): array
     {
@@ -75,7 +79,7 @@ final class People
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -96,7 +100,7 @@ final class People
             $group_props[$tax] = [
                 'type' => 'array',
                 'items' => ['type' => ['string', 'integer']],
-                'description' => $slot['label'].' terms (names, slugs, or IDs)',
+                'description' => Value::str($slot['label']).' terms (names, slugs, or IDs)',
             ];
         }
 
@@ -246,7 +250,7 @@ final class People
                 continue;
             }
 
-            $meta[$fields[$slug]['key']] = $fields[$slug]['type'] === 'wysiwyg' ? wp_kses_post((string) $value) : sanitize_text_field((string) $value);
+            $meta[$fields[$slug]['key']] = $fields[$slug]['type'] === 'wysiwyg' ? wp_kses_post(Value::str($value)) : sanitize_text_field(Value::str($value));
         }
 
         $terms = [];
@@ -285,7 +289,7 @@ final class People
 
         $post = ['post_type' => self::TYPE];
         if (isset($in['name'])) {
-            $post['post_title'] = sanitize_text_field($in['name']);
+            $post['post_title'] = sanitize_text_field(Value::text($in['name']));
         }
 
         if (isset($in['bio_markdown'])) {
@@ -293,7 +297,7 @@ final class People
                 [
                     [
                         'type' => 'prose',
-                        'markdown' => (string) $in['bio_markdown'],
+                        'markdown' => Value::str($in['bio_markdown']),
                     ],
                 ],
                 $post_id ?: null,
@@ -307,7 +311,7 @@ final class People
         }
 
         if (isset($in['menu_order'])) {
-            $post['menu_order'] = (int) $in['menu_order'];
+            $post['menu_order'] = Value::int($in['menu_order']);
         }
 
         if (isset($in['featured_image'])) {
@@ -373,7 +377,7 @@ final class People
         }
 
         if (! empty($in['client_token'])) {
-            update_post_meta($id, '_uamswp_mcp_client_token', sanitize_text_field($in['client_token']));
+            update_post_meta($id, '_uamswp_mcp_client_token', sanitize_text_field(Value::text($in['client_token'])));
         }
 
         $record = Content_Reader::read($id);
