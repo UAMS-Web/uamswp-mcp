@@ -12,7 +12,7 @@ final class BlockCompilerTest extends IntegrationTestCase {
 
 	public function set_up(): void {
 		parent::set_up();
-		// The UAMS 2020 theme sets its block whitelist with the old allowed_block_types hook, which
+		// Older UAMS 2020 themes set their block whitelist with the old allowed_block_types hook, which
 		// WordPress still applies but reports as deprecated. Expected here; the site does the same.
 		if ( has_filter( 'allowed_block_types' ) ) {
 			$this->setExpectedDeprecated( 'allowed_block_types' );
@@ -38,7 +38,7 @@ final class BlockCompilerTest extends IntegrationTestCase {
 
 	/**
 	 * Phase 1 exit item: the compiler must emit what the block editor saves.
-	 * The fixture was saved in the real editor on uamshealth.test (WordPress 7.0.5, ACF PRO 6.8.10)
+	 * The fixture was saved in the real editor on a local copy of the site (WordPress 7.0.5, ACF PRO 6.8.10)
 	 * with the values in acf-cta-action-bar.sections.json. The editor stored the first block with
 	 * "mode":"preview" although both blocks register mode "auto"; mode only changes the editor UI,
 	 * so it is normalized before comparing.
