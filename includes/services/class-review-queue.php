@@ -40,14 +40,14 @@ final class Review_Queue
 
     public static function table(): string
     {
-        global $wpdb;
+        $wpdb = Value::db();
 
         return $wpdb->prefix.self::TABLE;
     }
 
     public static function install(): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         require_once ABSPATH.'wp-admin/includes/upgrade.php';
         $table = self::table();
         $charset = $wpdb->get_charset_collate();
@@ -226,7 +226,7 @@ final class Review_Queue
      */
     public static function hold(string $ability, array $input, array $targets, $preview): array
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $wpdb->insert( // phpcs:ignore WordPress.DB
             self::table(),
             [
@@ -262,7 +262,7 @@ final class Review_Queue
      */
     public static function record_applied(string $ability, array $input, array $journal): int
     {
-        global $wpdb;
+        $wpdb = Value::db();
         if (! $journal['before'] && ! $journal['created']) {
             return 0;
         }
@@ -302,8 +302,8 @@ final class Review_Queue
      */
     public static function get(int $id): ?array
     {
-        global $wpdb;
-        $row = $wpdb->get_row($wpdb->prepare('SELECT * FROM '.self::table().' WHERE id = %d', $id), ARRAY_A); // phpcs:ignore WordPress.DB
+        $wpdb = Value::db();
+        $row = $wpdb->get_row(Value::prepare('SELECT * FROM '.self::table().' WHERE id = %d', $id), ARRAY_A); // phpcs:ignore WordPress.DB
 
         return $row ?: null;
     }
@@ -357,26 +357,26 @@ final class Review_Queue
      */
     public static function list(string $status, int $limit = 50): array
     {
-        global $wpdb;
+        $wpdb = Value::db();
 
-        return (array) $wpdb->get_results($wpdb->prepare('SELECT id, created_at, user_id, ability, status, target_ids, input, preview, message, reviewed_by, reviewed_at, undone_by, undone_at FROM '.self::table().' WHERE status = %s ORDER BY id DESC LIMIT %d', $status, $limit), ARRAY_A); // phpcs:ignore WordPress.DB
+        return (array) $wpdb->get_results(Value::prepare('SELECT id, created_at, user_id, ability, status, target_ids, input, preview, message, reviewed_by, reviewed_at, undone_by, undone_at FROM '.self::table().' WHERE status = %s ORDER BY id DESC LIMIT %d', $status, $limit), ARRAY_A); // phpcs:ignore WordPress.DB
     }
 
     public static function count(string $status): int
     {
-        global $wpdb;
+        $wpdb = Value::db();
 
-        return (int) $wpdb->get_var($wpdb->prepare('SELECT COUNT(*) FROM '.self::table().' WHERE status = %s', $status)); // phpcs:ignore WordPress.DB
+        return (int) $wpdb->get_var(Value::prepare('SELECT COUNT(*) FROM '.self::table().' WHERE status = %s', $status)); // phpcs:ignore WordPress.DB
     }
 
     /**
      * Apply a held change, as the person who asked for it.
      *
-     * @return array<mixed>|WP_Error The tool's result.
+     * @return mixed The tool's result, or a WP_Error.
      */
     public static function approve(int $id)
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $row = self::get($id);
         if (! $row || $row['status'] !== 'held') {
             return self::audit('approve-change', $id, new WP_Error('uamswp_change', "Change #{$id} is not waiting for review."));
@@ -394,7 +394,7 @@ final class Review_Queue
         self::$approving = $id;
         wp_set_current_user(Value::int($row['user_id']));
         try {
-            $result = $ability->execute($input);
+            $result = Value::call($ability, 'execute', $input);
         } finally {
             wp_set_current_user($reviewer);
             self::$approving = 0;
@@ -424,7 +424,7 @@ final class Review_Queue
 
     public static function reject(int $id, string $note = ''): bool
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $row = self::get($id);
         if (! $row || $row['status'] !== 'held') {
             self::audit('reject-change', $id, new WP_Error('uamswp_change', "Change #{$id} is not waiting for review."));
@@ -540,7 +540,7 @@ final class Review_Queue
      */
     public static function undo(int $id, bool $even_if_changed = false): WP_Error|array
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $row = self::get($id);
         if (! $row || $row['status'] !== 'applied') {
             return self::audit('undo-change', $id, new WP_Error('uamswp_change', "Change #{$id} is not an applied change."), $even_if_changed);
