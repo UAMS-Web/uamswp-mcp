@@ -186,10 +186,12 @@ final class ContentReaderTest extends IntegrationTestCase {
 		$this->assertSame( array( 'id' => $pic, 'url' => wp_get_attachment_url( $pic ), 'alt' => 'Front door' ), $r['featured_image'] );
 		$this->assertSame( '{"ability":"uamswp/update-page"}', $r['origin'] );
 		$this->assertSame( 'Hello', $r['content']['text'] );
-		$this->assertSame(
-			array( 'post_id', 'post_type', 'status', 'title', 'slug', 'parent', 'author', 'modified', 'permalink', 'edit_url', 'excerpt', 'template', 'featured_image', 'terms', 'origin', 'content', 'fields' ),
-			array_keys( $r )
-		);
+		$keys = array( 'post_id', 'post_type', 'status', 'title', 'slug', 'parent', 'author', 'modified', 'permalink', 'edit_url', 'excerpt', 'template', 'featured_image', 'terms', 'origin', 'content' );
+		// The reader adds ACF values only where ACF is active.
+		if ( function_exists( 'acf_get_field_groups' ) ) {
+			$keys[] = 'fields';
+		}
+		$this->assertSame( $keys, array_keys( $r ) );
 	}
 
 	public function test_defaults_for_a_plain_post(): void {
