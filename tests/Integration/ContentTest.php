@@ -40,6 +40,17 @@ final class ContentTest extends IntegrationTestCase {
 		}
 	}
 
+	/** The theme's page templates these tests name, listed as a theme lists them, so they run without UAMS 2020. */
+	private function offer_page_templates(): void {
+		add_filter(
+			'theme_page_templates',
+			static fn ( array $templates ): array => $templates + array(
+				'templates/marketing.php'    => 'Marketing',
+				'templates/page_landing.php' => 'Landing',
+			)
+		);
+	}
+
 	private static function tool( string $name ): callable {
 		return Content::definitions()[ $name ]['execute'];
 	}
@@ -51,6 +62,7 @@ final class ContentTest extends IntegrationTestCase {
 	/* write(): post fields ------------------------------------------------- */
 
 	public function test_a_new_page_takes_each_post_field_and_starts_as_a_draft(): void {
+		$this->offer_page_templates();
 		$parent = $this->page( array( 'post_title' => 'Clinics' ) );
 
 		$out = Content::write(
@@ -124,6 +136,7 @@ final class ContentTest extends IntegrationTestCase {
 	}
 
 	public function test_an_unknown_template_is_refused_with_the_list(): void {
+		$this->offer_page_templates();
 		$out = Content::write( 'page', 0, array( 'title' => 'T', 'template' => 'templates/nope.php' ) );
 
 		$this->assertSame( 'uamswp_bad_template', $out->get_error_code() );
@@ -146,8 +159,10 @@ final class ContentTest extends IntegrationTestCase {
 
 	public function test_a_writer_refusal_is_passed_on(): void {
 		$this->expect_theme_notice();
-		$this->assertSame( 'uamswp_validation', Content::write( 'page', 0, array( 'title' => 'T', 'fields' => array( 'zz_unknown' => 1 ) ) )->get_error_code() );
-		$this->assertSame( 'uamswp_validation', Content::write( 'page', 0, array( 'title' => 'T', 'fields' => array( 'zz_unknown' => 1 ), 'sections' => array( array( 'type' => 'prose', 'markdown' => 'x' ) ) ) )->get_error_code(), 'also with content to compile' );
+		// Without ACF the writer refuses any field; with it, only one it does not know.
+		$code = function_exists( 'acf_save_post' ) ? 'uamswp_validation' : 'uamswp_no_acf';
+		$this->assertSame( $code, Content::write( 'page', 0, array( 'title' => 'T', 'fields' => array( 'zz_unknown' => 1 ) ) )->get_error_code() );
+		$this->assertSame( $code, Content::write( 'page', 0, array( 'title' => 'T', 'fields' => array( 'zz_unknown' => 1 ), 'sections' => array( array( 'type' => 'prose', 'markdown' => 'x' ) ) ) )->get_error_code(), 'also with content to compile' );
 	}
 
 	/* write(): featured image, content, idempotency ------------------------- */
