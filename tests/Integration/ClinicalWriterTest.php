@@ -198,7 +198,7 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 	/**
 	 * link-content defers to WordPress's edit_post check on the source provider, so whether a
 	 * provider editor is refused on someone else's provider is Find-a-Doc's decision. Releases
-	 * without the author rule and editor groups (2.2.13, the 2.3.0 build on uamshealth.dev) let
+	 * without the author rule and editor groups (2.2.13 and the 2.3.0 build) let
 	 * any holder of the provider capabilities edit every provider; there is nothing to refuse there.
 	 */
 	public function test_provider_editor_cannot_link_from_someone_elses_provider(): void {

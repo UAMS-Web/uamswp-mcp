@@ -38,7 +38,7 @@ final class BlockCompilerTest extends IntegrationTestCase {
 
 	/**
 	 * Phase 1 exit item: the compiler must emit what the block editor saves.
-	 * The fixture was saved in the real editor on uamshealth.test (WordPress 7.0.5, ACF PRO 6.8.10)
+	 * The fixture was saved in the real editor on a local copy of the site (WordPress 7.0.5, ACF PRO 6.8.10)
 	 * with the values in acf-cta-action-bar.sections.json. The editor stored the first block with
 	 * "mode":"preview" although both blocks register mode "auto"; mode only changes the editor UI,
 	 * so it is normalized before comparing.

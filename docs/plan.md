@@ -79,16 +79,13 @@ Page header behavior is ACF post meta: `page_title_options` (`none`, `hidden`, `
 
 The Abilities API shipped in WordPress 6.9 (December 2025); the MCP Adapter 0.6.1 requires 6.9+ and PHP 7.4+, and since 0.6.0 no longer supports the standalone Abilities API feature plugin [verified].
 
-| Install | WordPress | ACF PRO | Abilities API available |
-|---|---|---|---|
-| uamshealth.com | 6.8.9 | 6.4.2 | **No** |
-| All other installs | 7.0.5 | (not stated) | Yes |
+An install can run the recommended stack only on WordPress 6.9 or later, where the Abilities API is in core. The Phase 1 and Phase 2 target install must meet that before any of the plugin ships to it; the other installs on the same theme already do, so theme compatibility is already proven.
 
-**This is the single gating item.** uamshealth.com is the Phase 1 and Phase 2 target and is the one install that cannot run the recommended stack today. The fix is a WordPress core upgrade from the 6.8 maintenance branch to 7.0.x, which the other 30+ installs already run on the same theme, so theme compatibility is already proven. ACF PRO 6.4.2 should move to the current 6.8.x in the same window: `acf_save_post($post_id, $values)` exists in both, so the writer design does not depend on the ACF upgrade, but ACF 6.4 has not been tested against WordPress 7.0 by its vendor and it is a year behind on security releases.
+**This is the single gating item.** If the target install is below 6.9, the fix is a WordPress core upgrade to 7.0.x. ACF PRO should move to a current release in the same window: `acf_save_post($post_id, $values)` exists in both old and current releases, so the writer design does not depend on the ACF upgrade, but an older ACF release has not been tested against WordPress 7.0 by its vendor and falls behind on security releases.
 
-Phase 0 therefore starts with: why is uamshealth.com pinned to 6.8.x (a plugin incompatibility, a BigScoots policy, or simply not yet done), then a staging clone upgraded to 7.0.5 with Find-a-Doc, FacetWP, and the Press Ganey cron exercised before production follows.
+Phase 0 therefore starts with confirming the target install's WordPress and ACF PRO releases and the reason for any gap (a plugin incompatibility, a hosting policy, or simply not yet done), then a staging clone upgraded to 7.0.5 with Find-a-Doc, FacetWP, and the Press Ganey cron exercised before production follows.
 
-If the upgrade is blocked, the fallback is the custom endpoint path from section 3 for uamshealth.com only: the same abilities registered through a thin compatibility shim that calls them from a plugin-owned REST route. That is roughly two extra weeks and a second transport to maintain, so it is the fallback, not the plan.
+If the upgrade is blocked, the fallback is the custom endpoint path from section 3 for that one install only: the same abilities registered through a thin compatibility shim that calls them from a plugin-owned REST route. That is roughly two extra weeks and a second transport to maintain, so it is the fallback, not the plan.
 
 ---
 
@@ -103,7 +100,7 @@ If the upgrade is blocked, the fallback is the custom endpoint path from section
 | Protocol version | 2025-11-25 sessions; 2026-07-28 support is an open PR (#310) | You choose |
 | Maintenance owner | WordPress project | Your team of four |
 
-**Verdict:** Adapter. The maturity risk is real but bounded: pin the adapter version, declare `Requires Plugins: mcp-adapter`, and keep all domain logic in abilities so the transport can be swapped. The one scenario that would flip this is uamshealth.com staying on WordPress 6.8.x (section 2.5); then a custom endpoint for that one site becomes the fallback, and the abilities layer is still the right investment.
+**Verdict:** Adapter. The maturity risk is real but bounded: pin the adapter version, declare `Requires Plugins: mcp-adapter`, and keep all domain logic in abilities so the transport can be swapped. The one scenario that would flip this is the target install staying below WordPress 6.9 (section 2.5); then a custom endpoint for that one site becomes the fallback, and the abilities layer is still the right investment.
 
 Build the abilities so they work with **or without** the adapter: they are useful through REST and WP-CLI on day one, and the MCP surface is a configuration on top.
 
@@ -235,7 +232,7 @@ On the multisite installs (Phase 3) the same plugin activates network-wide with 
 ## 6. Phased roadmap
 
 **Phase 0: Upgrade and gating (2 to 3 weeks)**
-Establish why uamshealth.com is on 6.8.9, upgrade a staging clone to WordPress 7.0.5 and ACF PRO current, regression-test Find-a-Doc (archives, FacetWP facets, provider save, Press Ganey cron), then schedule the production upgrade; install MCP Adapter on the staging clone; verify `acf_save_post($id, $values)` fires the Find-a-Doc chain by creating one provider programmatically on staging and diffing against a form-created twin (full name, region, portal, excerpt, FacetWP index, custom table rows). Capture one serialized `acf/cta` block from a saved page to lock the compiler format. Run the `list-modules-pages` query (below) so the remaining `templates/modules.php` pages can be cleaned up by hand. Exit criterion: uamshealth.com staging on 7.0.5 with the diff empty.
+Establish why the target install is below WordPress 6.9, upgrade a staging clone to WordPress 7.0.5 and ACF PRO current, regression-test Find-a-Doc (archives, FacetWP facets, provider save, Press Ganey cron), then schedule the production upgrade; install MCP Adapter on the staging clone; verify `acf_save_post($id, $values)` fires the Find-a-Doc chain by creating one provider programmatically on staging and diffing against a form-created twin (full name, region, portal, excerpt, FacetWP index, custom table rows). Capture one serialized `acf/cta` block from a saved page to lock the compiler format. Run the `list-modules-pages` query (below) so the remaining `templates/modules.php` pages can be cleaned up by hand. Exit criterion: the staging clone on 7.0.5 with the diff empty.
 
 **Phase 1: Generic content on uamshealth.com (3 to 4 weeks)**
 Discovery abilities, `create-page`, `update-page`, `create-post`, `update-post`, `media-from-url`, `set-status`, block compiler for the default and marketing templates, audit log, rate limiter, admin settings page. Add the MinervaKB abilities (section 8.2) here; they reuse the same compiler and cost about two days. Integration tests against the WP test suite with the theme active. Pilot operators are Brent and Josh using Claude Code with Application Passwords on staging, then production with draft-only rights. No OAuth work in this phase.
@@ -304,11 +301,11 @@ The admin settings page detects which of Find-a-Doc, People Showcase, and Minerv
 
 ## 9. Decisions recorded and what remains open
 
-Settled by Brent on September 20, 2026: uamshealth.com runs WordPress 6.8.9 and ACF PRO 6.4.2, every other install runs WordPress 7.0.5; `uamswp-plugin-gutenberg` is WDS-only and out of scope; a small number of pages remain on `templates/modules.php` and are a cleanup backlog rather than a supported target; MinervaKB and People Showcase may be active on any install, with People Showcase not active on uamshealth.com; Phase 1 pilots are Brent and Josh on Claude Code, so Application Passwords are sufficient until Phase 3; the Statamic timeline does not change scope; NPPES prefill is undecided and is deferred as a later read-only ability.
+Settled by Brent on September 20, 2026: the Phase 1 and Phase 2 target install is the one that has to move to WordPress 7.0.x, and every other install already runs it; `uamswp-plugin-gutenberg` is WDS-only and out of scope; a small number of pages remain on `templates/modules.php` and are a cleanup backlog rather than a supported target; MinervaKB and People Showcase may be active on any install, with People Showcase not active on the target install; Phase 1 pilots are Brent and Josh on Claude Code, so Application Passwords are sufficient until Phase 3; the Statamic timeline does not change scope; NPPES prefill is undecided and is deferred as a later read-only ability.
 
 Still open:
 
-1. Why uamshealth.com is pinned to the 6.8 branch, and who owns the production upgrade window. This gates everything.
+1. Why the target install is below WordPress 6.9, and who owns the production upgrade window. This gates everything.
 2. Which install hosts the MinervaKB instance for web governance content (assumed communications.uams.edu).
 3. Whether the People Showcase block-editor option is enabled on any install (it controls `show_in_rest` and therefore whether the core editor is even in play for people).
 
