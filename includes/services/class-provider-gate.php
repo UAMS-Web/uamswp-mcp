@@ -160,26 +160,25 @@ final class Provider_Gate
      */
     public static function remove_twin(int $twin): WP_Error|array
     {
-        global $wpdb;
+        $wpdb = Value::db();
         if (! self::is_twin($twin)) {
             return new WP_Error('uamswp_gate', 'Post #'.$twin.' is not a gate twin; nothing removed.');
         }
 
         $lists = 0;
         // Post meta lists on other posts: ACF stores IDs as quoted strings ("123"), some code as integers.
-        $rows = $wpdb->get_results( // phpcs:ignore WordPress.DB
-            $wpdb->prepare(
-                "SELECT meta_id, post_id, meta_value FROM {$wpdb->postmeta} WHERE post_id <> %d AND ( meta_value LIKE %s OR meta_value LIKE %s )",
-                $twin,
-                '%'.$wpdb->esc_like('"'.$twin.'"').'%',
-                '%'.$wpdb->esc_like('i:'.$twin.';').'%'
-            )
+        $query = Value::prepare(
+            "SELECT meta_id, post_id, meta_value FROM {$wpdb->postmeta} WHERE post_id <> %d AND ( meta_value LIKE %s OR meta_value LIKE %s )",
+            $twin,
+            '%'.$wpdb->esc_like('"'.$twin.'"').'%',
+            '%'.$wpdb->esc_like('i:'.$twin.';').'%'
         );
-        foreach ($rows as $r) {
-            $new = self::without_id((string) $r->meta_value, $twin);
+        $rows = $wpdb->get_results($query); // phpcs:ignore WordPress.DB
+        foreach (Value::each($rows) as $r) {
+            $new = self::without_id(Value::str(Value::property($r, 'meta_value')), $twin);
             if ($new !== null) {
-                $wpdb->update($wpdb->postmeta, ['meta_value' => $new], ['meta_id' => (int) $r->meta_id]); // phpcs:ignore WordPress.DB
-                clean_post_cache((int) $r->post_id);
+                $wpdb->update($wpdb->postmeta, ['meta_value' => $new], ['meta_id' => Value::int(Value::property($r, 'meta_id'))]); // phpcs:ignore WordPress.DB
+                clean_post_cache(Value::int(Value::property($r, 'post_id')));
                 $lists++;
             }
         }
@@ -197,11 +196,12 @@ final class Provider_Gate
                     continue;
                 }
 
-                $cells = $wpdb->get_results($wpdb->prepare("SELECT post_id, `{$col}` AS v FROM {$table} WHERE post_id <> %d AND `{$col}` LIKE %s", $twin, '%'.$twin.'%')); // phpcs:ignore WordPress.DB
-                foreach ($cells as $c) {
-                    $new = self::without_id((string) $c->v, $twin);
+                $col = Value::str($col);
+                $cells = $wpdb->get_results(Value::prepare("SELECT post_id, `{$col}` AS v FROM {$table} WHERE post_id <> %d AND `{$col}` LIKE %s", $twin, '%'.$twin.'%')); // phpcs:ignore WordPress.DB
+                foreach (Value::each($cells) as $c) {
+                    $new = self::without_id(Value::str(Value::property($c, 'v')), $twin);
                     if ($new !== null) {
-                        $wpdb->update($table, [$col => $new], ['post_id' => (int) $c->post_id]); // phpcs:ignore WordPress.DB
+                        $wpdb->update($table, [$col => $new], ['post_id' => Value::int(Value::property($c, 'post_id'))]); // phpcs:ignore WordPress.DB
                         $lists++;
                     }
                 }
@@ -340,14 +340,14 @@ final class Provider_Gate
         // Custom table row presence (ACF Custom Database Tables). Only while that plugin writes the
         // table: once it is turned off (values moved to post meta), the table stays for a while but
         // no save adds a row, so a new twin never has one.
-        global $wpdb;
+        $wpdb = Value::db();
         $table = $wpdb->prefix.'uamswp_physicians';
         $has_table = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)); // phpcs:ignore WordPress.DB
         if ($has_table && ! self::custom_tables_write()) {
             $notes[] = 'Not compared: the uamswp_physicians table. ACF Custom Database Tables is not active, so saves no longer write it.';
         } elseif ($has_table) {
-            $row_a = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d", $ref), ARRAY_A); // phpcs:ignore WordPress.DB
-            $row_b = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d", $twin), ARRAY_A); // phpcs:ignore WordPress.DB
+            $row_a = $wpdb->get_row(Value::prepare("SELECT * FROM {$table} WHERE post_id = %d", $ref), ARRAY_A); // phpcs:ignore WordPress.DB
+            $row_b = $wpdb->get_row(Value::prepare("SELECT * FROM {$table} WHERE post_id = %d", $twin), ARRAY_A); // phpcs:ignore WordPress.DB
             if (! $row_b) {
                 $diffs[] = [
                     'what' => 'table:uamswp_physicians',
@@ -386,8 +386,8 @@ final class Provider_Gate
         // FacetWP index rows.
         $idx = $wpdb->prefix.'facetwp_index';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $idx))) { // phpcs:ignore WordPress.DB
-            $ca = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $ref)); // phpcs:ignore WordPress.DB
-            $cb = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $twin)); // phpcs:ignore WordPress.DB
+            $ca = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $ref)); // phpcs:ignore WordPress.DB
+            $cb = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $twin)); // phpcs:ignore WordPress.DB
             if (get_post_status($twin) !== 'publish') {
                 $notes[] = 'FacetWP index not compared: the twin is a draft and FacetWP indexes published posts only (reference has '.$ca.' rows).';
             } elseif ($cb === 0 && $ca > 0) {
@@ -414,14 +414,14 @@ final class Provider_Gate
     public static function custom_tables_write(): bool
     {
         global $wp_filter;
-        $hook = $wp_filter['acf/pre_update_value'] ?? null;
+        $hook = Value::lookup($wp_filter)['acf/pre_update_value'] ?? null;
         if (! $hook instanceof \WP_Hook) {
             return false;
         }
 
         foreach ($hook->callbacks as $callbacks) {
-            foreach ($callbacks as $cb) {
-                $fn = $cb['function'];
+            foreach (Value::each($callbacks) as $cb) {
+                $fn = Value::row($cb)['function'];
                 if (is_array($fn) && is_object($fn[0]) && str_starts_with($fn[0]::class, 'ACFCustomDatabaseTables\\')) {
                     return true;
                 }
@@ -444,7 +444,7 @@ final class Provider_Gate
             return [];
         }
 
-        $file = trailingslashit((string) ACFCDT_JSON_DIR).'table_'.$table.'.json';
+        $file = trailingslashit(Value::str(ACFCDT_JSON_DIR)).'table_'.$table.'.json';
         $def = is_readable($file) ? json_decode((string) file_get_contents($file), true) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
         if (! is_array($def) || empty($def['columns'])) {
             return [];

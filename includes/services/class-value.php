@@ -188,6 +188,31 @@ final class Value
         return [];
     }
 
+    /**
+     * The $wpdb global. WordPress creates it before any plugin loads. No native return type and no
+     * instanceof check: a db.php drop-in or a test stand-in need not extend wpdb.
+     *
+     * @return \wpdb
+     */
+    public static function db()
+    {
+        // Read through $GLOBALS: PHPStan reports a `global` variable's type only from level 10.
+        return $GLOBALS['wpdb'] ?? null; // @phpstan-ignore return.type (WordPress guarantees the global; code cannot express it without refusing stand-ins that work.)
+    }
+
+    /**
+     * wpdb::prepare() for a query that names a table or column. The stubs ask for a literal
+     * string, which no such query can be: $wpdb's table names are built at run time. Pass only
+     * names the code or the database supplies there, and every value as a placeholder argument.
+     *
+     * @return string|null
+     */
+    public static function prepare(string $query, mixed ...$args)
+    {
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- the caller's query, with its placeholders.
+        return self::db()->prepare($query, ...$args); // @phpstan-ignore argument.type (Table and column names are runtime strings, never literal-string.)
+    }
+
     /** maybe_unserialize(), which returns anything that is not a string as it is. */
     public static function unserialized(mixed $v): mixed
     {
