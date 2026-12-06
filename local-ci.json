@@ -53,6 +53,17 @@
       ]
     },
     {
+      "name": "phpcs",
+      "run": "composer lint",
+      "paths": [
+        "**/*.php",
+        "!vendor/**",
+        "!tests/Integration/vendor/**",
+        "phpcs.xml.dist",
+        "composer.lock"
+      ]
+    },
+    {
       "name": "rector",
       "run": "composer test:refactor",
       "paths": [
