@@ -307,7 +307,7 @@ final class Registry
         ];
 
         $ability = wp_register_ability($name, $args);
-        if ($ability instanceof \WP_Ability) {
+        if ($ability) {
             self::$definitions[$name] = $def;
         }
     }
