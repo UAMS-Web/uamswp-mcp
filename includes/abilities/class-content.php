@@ -434,6 +434,10 @@ final class Content
         }
 
         if (in_array($status, ['publish', 'private'], true)) {
+            if (! $obj) {
+                return new WP_Error('uamswp_no_type', "Post type {$post->post_type} is not registered.");
+            }
+
             if (! current_user_can($obj->cap->publish_posts)) {
                 return new WP_Error('uamswp_forbidden', "You cannot publish {$obj->labels->name}. Set status to pending for review instead.", ['status' => 403]);
             }

@@ -399,11 +399,15 @@ final class Acf_Writer
     /**
      * @param  array<mixed>  $definitions
      * @param  array<mixed>  $written_names
-     * @return array<mixed>
+     * @return array<mixed>|WP_Error
      */
-    private function result(int $post_id, array $definitions, array $written_names): array
+    private function result(int $post_id, array $definitions, array $written_names): array|WP_Error
     {
         $post = get_post($post_id);
+        if (! $post) {
+            return new WP_Error('uamswp_no_post', "Post {$post_id} could not be read back after saving.", ['post_id' => $post_id]);
+        }
+
         $derived = [];
         foreach ($definitions as $name => $field) {
             if (in_array($name, $written_names, true)) {

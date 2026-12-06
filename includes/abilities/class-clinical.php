@@ -145,7 +145,7 @@ final class Clinical
                 'client_token' => ['type' => 'string'],
                 'fields' => $fields,
             ];
-            if (empty($cfg['no_parent']) && get_post_type_object($type)->hierarchical) {
+            if (empty($cfg['no_parent']) && is_post_type_hierarchical($type)) {
                 $post['parent'] = ['type' => ['integer', 'string']];
             }
 

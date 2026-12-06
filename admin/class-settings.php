@@ -177,7 +177,7 @@ final class Settings
 						<td><?php echo esc_html($row['created_at']); ?></td>
 						<td><?php echo esc_html(get_the_author_meta('user_login', (int) $row['user_id'])); ?></td>
 						<td><code><?php echo esc_html($row['ability']); ?></code></td>
-						<td><?php echo $row['post_id'] ? '<a href="'.esc_url(get_edit_post_link((int) $row['post_id'])).'">#'.(int) $row['post_id'].'</a>' : ''; ?></td>
+						<td><?php echo $row['post_id'] ? '<a href="'.esc_url((string) get_edit_post_link((int) $row['post_id'])).'">#'.(int) $row['post_id'].'</a>' : ''; ?></td>
 						<td><?php echo esc_html($row['outcome']); ?></td>
 						<td><?php echo (int) $row['duration_ms']; ?></td>
 						<td><?php echo esc_html(mb_substr((string) $row['message'], 0, 120)); ?></td>
