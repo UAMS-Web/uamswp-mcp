@@ -253,6 +253,27 @@ describe('diff-provider', function (): void {
             ->and(array_column(cli_test_calls('log'), 1))->not->toContain(5);
     });
 
+    it('fails with three user-level warnings and an exit of 0 when the compare process returns no object', function (): void {
+        WP_CLI::$run = null;
+
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        });
+
+        try {
+            [$error] = cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($error)->toBe('compare-provider failed (exit 0): ')
+            ->and(array_column($warnings, 0))->toBe([E_USER_WARNING, E_USER_WARNING, E_USER_WARNING])
+            ->and(array_column($warnings, 1)[0])->toBe('Attempt to read property "stdout" on null');
+    });
+
     it('refuses a runner config that is an ArrayAccess object, which it once read as an array', function (): void {
         cli_test_compare(0, ['diffs' => []]);
         WP_CLI::$runner = (object) ['config' => new ArrayObject(['url' => 'https://example.test/sub/'])];

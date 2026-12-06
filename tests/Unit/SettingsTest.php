@@ -420,6 +420,16 @@ describe('render', function (): void {
         expect(settings_test_render())->toContain('[allowed_users][]" value="8" > Cy (cy, )</label>');
     });
 
+    it('stops with a TypeError when the user list holds something that is not an object', function (): void {
+        settings_test_render_stubs(users: false);
+        settings_test_saved([]);
+        settings_test_audit_rows([]);
+        Functions\when('get_users')->justReturn([5]);
+
+        expect(static fn () => settings_test_render())->toThrow(TypeError::class, 'Expected an object, int given');
+        ob_end_clean();
+    });
+
     it('fills in the saved limits and retention', function (): void {
         settings_test_render_stubs();
         settings_test_saved(['rate_limit_reads' => 33, 'rate_limit_writes' => 4, 'audit_retention' => 90]);
