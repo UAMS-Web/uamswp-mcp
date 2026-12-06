@@ -50,14 +50,14 @@ final class Reference_Resolver
         $cands = [];
         foreach ((array) $matches as $m) {
             $cands[] = [
-                'id' => $m->term_id,
-                'name' => $m->name,
-                'slug' => $m->slug,
+                'id' => Value::property($m, 'term_id'),
+                'name' => Value::property($m, 'name'),
+                'slug' => Value::property($m, 'slug'),
             ];
         }
 
         if (count($cands) === 1) {
-            return (int) $cands[0]['id'];
+            return Value::int($cands[0]['id']);
         }
 
         return new WP_Error(

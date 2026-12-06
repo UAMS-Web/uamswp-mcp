@@ -17,10 +17,17 @@ final class Acf_Schema
     const LAYOUT_TYPES = ['tab', 'accordion', 'message', 'acfe_dynamic_message', 'acfe_button', 'acfe_hidden'];
 
     /**
+     * enclosing_tab()'s cache: parent => field key => the tab the field sits under.
+     *
+     * @var array<string, array<int|string, array<mixed>|null>>
+     */
+    private static array $tabs = [];
+
+    /**
      * All top-level fields for a location, flattened across groups, keyed by name.
      *
      * @param  array<mixed>  $location  e.g. ['post_type' => 'provider'] or ['taxonomy' => 'building'].
-     * @return array<string,array<mixed>>
+     * @return array<array<mixed>>
      */
     public static function fields_for(array $location): array
     {
@@ -29,13 +36,14 @@ final class Acf_Schema
         }
 
         $fields = [];
-        foreach (acf_get_field_groups($location) as $group) {
-            foreach (acf_get_fields($group) as $field) {
+        foreach (Value::each(acf_get_field_groups($location)) as $group) {
+            foreach (Value::each(acf_get_fields($group)) as $field) {
+                $field = Value::row($field);
                 if (in_array($field['type'], self::LAYOUT_TYPES, true)) {
                     continue;
                 }
 
-                $fields[$field['name']] = $field;
+                $fields[Value::key($field['name'])] = $field;
             }
         }
 
@@ -51,27 +59,27 @@ final class Acf_Schema
      */
     public static function enclosing_tab(array $field): ?array
     {
-        static $cache = [];
         $parent = Value::str($field['parent'] ?? '');
         if ($parent === '' || ! function_exists('acf_get_fields')) {
             return null;
         }
 
-        if (! isset($cache[$parent])) {
-            $cache[$parent] = [];
+        if (! isset(self::$tabs[$parent])) {
+            self::$tabs[$parent] = [];
             $tab = null;
             foreach ((array) acf_get_fields($parent) as $f) {
+                $f = Value::row($f);
                 if ($f['type'] === 'tab') {
                     $tab = empty($f['endpoint']) ? $f : null;
 
                     continue;
                 }
 
-                $cache[$parent][$f['key']] = $tab;
+                self::$tabs[$parent][Value::key($f['key'])] = $tab;
             }
         }
 
-        return $cache[$parent][$field['key']] ?? null;
+        return self::$tabs[$parent][Value::key($field['key'])] ?? null;
     }
 
     /**
@@ -88,17 +96,18 @@ final class Acf_Schema
         }
 
         $names = [];
-        foreach (acf_get_field_groups($location) as $group) {
+        foreach (Value::each(acf_get_field_groups($location)) as $group) {
             $in_deprecated = false;
-            foreach (acf_get_fields($group) as $field) {
+            foreach (Value::each(acf_get_fields($group)) as $field) {
+                $field = Value::row($field);
                 if ($field['type'] === 'tab') {
-                    $in_deprecated = stripos($field['label'], 'deprecated') !== false;
+                    $in_deprecated = stripos(Value::expect_string($field['label']), 'deprecated') !== false;
 
                     continue;
                 }
 
                 if ($in_deprecated && ! in_array($field['type'], array_diff(self::LAYOUT_TYPES, ['tab']), true)) {
-                    $names[] = $field['name'];
+                    $names[] = Value::str($field['name']);
                 }
             }
         }

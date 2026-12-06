@@ -137,7 +137,7 @@ final class Block_Compiler
         $override = null;
         if ($has_template) {
             $id = (int) $post->ID;
-            $override = (static fn ($value, $object_id, $meta_key) => ((int) $object_id === $id && $meta_key === '_wp_page_template') ? [$template] : $value);
+            $override = (static fn ($value, $object_id, $meta_key) => (Value::int($object_id) === $id && $meta_key === '_wp_page_template') ? [$template] : $value);
             add_filter('get_post_metadata', $override, 10, 3);
         }
 
@@ -348,7 +348,7 @@ final class Block_Compiler
 
             $max = Value::int($def['maxlength'] ?? 0);
             if ($max && is_string($value) && in_array($def['type'], ['text', 'textarea'], true)) {
-                $len = function_exists('acf_strlen') ? acf_strlen($value) : mb_strlen($value);
+                $len = function_exists('acf_strlen') ? Value::int(acf_strlen($value)) : mb_strlen($value);
                 if ($len > $max) {
                     $this->errors[] = [
                         'field' => $where,
