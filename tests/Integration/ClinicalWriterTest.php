@@ -3,6 +3,7 @@
 namespace UamswpMcp\Tests\Integration;
 
 use UAMSWP\MCP\Services\Acf_Writer;
+use UamswpMcp\Tests\Support\FindADocTables;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 use UamswpMcp\Tests\Support\ProviderFixture;
 
@@ -14,6 +15,15 @@ use UamswpMcp\Tests\Support\ProviderFixture;
 final class ClinicalWriterTest extends IntegrationTestCase {
 
 	use ProviderFixture;
+	use FindADocTables;
+
+	public static function wpSetUpBeforeClass(): void {
+		self::create_find_a_doc_tables();
+	}
+
+	public static function wpTearDownAfterClass(): void {
+		self::drop_find_a_doc_tables();
+	}
 
 	public function set_up(): void {
 		parent::set_up();

@@ -3,6 +3,7 @@
 namespace UamswpMcp\Tests\Integration;
 
 use UAMSWP\MCP\Services\Provider_Gate;
+use UamswpMcp\Tests\Support\FindADocTables;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 
 /**
@@ -11,6 +12,16 @@ use UamswpMcp\Tests\Support\IntegrationTestCase;
  * resources, and areas of expertise).
  */
 final class GateCleanupTest extends IntegrationTestCase {
+
+	use FindADocTables;
+
+	public static function wpSetUpBeforeClass(): void {
+		self::create_find_a_doc_tables();
+	}
+
+	public static function wpTearDownAfterClass(): void {
+		self::drop_find_a_doc_tables();
+	}
 
 	public function test_without_id_handles_each_stored_form(): void {
 		$this->assertSame( serialize( array( '5', '7' ) ), Provider_Gate::without_id( serialize( array( '5', '99', '7' ) ), 99 ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
