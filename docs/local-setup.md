@@ -1,6 +1,6 @@
 # Local setup from a uamshealth.com backup (Herd)
 
-Assumes Laravel Herd with PHP 8.2+, MySQL or DBngin, WP-CLI, and the backup zip from BigScoots (pre-upgrade, WordPress 6.8.9 and ACF PRO 6.4.2). The clinical integration tests and the block-format capture both need this site.
+Assumes Laravel Herd with PHP 8.2+, MySQL or DBngin, WP-CLI, and the backup zip of the production site. The clinical integration tests and the block-format capture both need this site.
 
 ## 0. This is a multisite
 
@@ -81,7 +81,7 @@ wp plugin install https://github.com/WordPress/mcp-adapter/releases/latest/downl
 wp core version && wp plugin list --status=active --fields=name,version
 ```
 
-Run the ten regression checks from `todd-uamshealth-upgrade-ticket.md` here first; anything that breaks locally goes on Todd's ticket before he touches staging.
+Run the ten regression checks from the upgrade ticket here first; anything that breaks locally goes on that ticket before staging is touched.
 
 ## 4. Install the plugin
 
@@ -124,7 +124,7 @@ bin/run-tests.sh            # Unit suite (Pest 5), then Integration suite (PHPUn
 
 ### Running on WordPress 7.1 as well
 
-The plugin's audit log takes a different path on each release: WordPress 7.1 fires `wp_ability_invoked` for every call, and `Audit_Log::on_invoked()` writes the row there; 7.0, which uamshealth.com production runs, has no such hook. The default site above is 7.0.5. To run the suite on 7.1 too, build a second test site in its own base and point `bin/run-tests.sh` at it with the same variable:
+The plugin's audit log takes a different path on each release: WordPress 7.1 fires `wp_ability_invoked` for every call, and `Audit_Log::on_invoked()` writes the row there; 7.0 has no such hook. The default site above is 7.0.5. To run the suite on 7.1 too, build a second test site in its own base and point `bin/run-tests.sh` at it with the same variable:
 
 ```bash
 UAMSWP_MCP_TEST_BASE=~/uamshealth-local/wp-tests-7.1 bin/setup-local-tests.sh ~/Herd/uamshealth 7.1.3   # once
