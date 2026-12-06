@@ -181,5 +181,6 @@ if (function_exists('acf_get_instance')) {
 require_once dirname(__DIR__).'/Support/IntegrationTestCase.php';
 require_once dirname(__DIR__).'/Support/ProviderFixture.php';
 require_once dirname(__DIR__).'/Support/FindADocTables.php';
+require_once dirname(__DIR__).'/Support/SetsAsideSiteTables.php';
 
 // cspell:ignore ABSPATH autoloaded muplugins uamspeople

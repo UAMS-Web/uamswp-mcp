@@ -5,6 +5,7 @@ namespace UamswpMcp\Tests\Integration;
 use UAMSWP\MCP\Services\Provider_Gate;
 use ACFCustomDatabaseTables\Intercept\ACFUpdateFieldIntercept;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
+use UamswpMcp\Tests\Support\SetsAsideSiteTables;
 
 require_once dirname( __DIR__ ) . '/Support/CustomTablesStandIn.php';
 
@@ -38,9 +39,13 @@ require_once dirname( __DIR__ ) . '/Support/CustomTablesStandIn.php';
  */
 final class ProviderGateTablesTest extends IntegrationTestCase {
 
+	use SetsAsideSiteTables;
+
+	private const TABLES = array( 'uamswp_physicians', 'uamswp_locations', 'facetwp_index' );
+
 	public static function wpSetUpBeforeClass(): void {
 		global $wpdb;
-		self::drop_tables();
+		self::set_aside_site_tables( self::TABLES );
 		$charset = $wpdb->get_charset_collate();
 		// phpcs:disable WordPress.DB
 		$wpdb->query( "CREATE TABLE {$wpdb->prefix}uamswp_physicians ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, physician_npi VARCHAR(20) NULL, physician_locations LONGTEXT NULL, physician_prefix VARCHAR(20) NULL, physician_hidden VARCHAR(5) NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
@@ -50,14 +55,11 @@ final class ProviderGateTablesTest extends IntegrationTestCase {
 	}
 
 	public static function wpTearDownAfterClass(): void {
-		self::drop_tables();
-	}
-
-	private static function drop_tables(): void {
 		global $wpdb;
-		foreach ( array( 'uamswp_physicians', 'uamswp_locations', 'facetwp_index' ) as $t ) {
+		foreach ( self::TABLES as $t ) {
 			$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}{$t}" ); // phpcs:ignore WordPress.DB
 		}
+		self::restore_site_tables();
 	}
 
 	public function set_up(): void {
