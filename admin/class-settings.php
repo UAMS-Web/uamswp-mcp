@@ -103,22 +103,25 @@ final class Settings
      * who can edit posts or, where Find-a-Doc is active, providers (a doc_editor can only edit
      * providers; #68).
      *
-     * @return array<object{ID: int, display_name: string, user_login: string, roles: string[]}>
+     * @return array<object> WP_User objects: ID, display_name, user_login and roles are read.
      */
     private static function eligible_users(): array
     {
         $caps = ['edit_posts'];
         $provider = get_post_type_object('provider');
         if ($provider) {
-            $caps[] = $provider->cap->edit_posts;
+            $caps[] = Value::str($provider->cap->edit_posts);
         }
 
-        return get_users(
-            [
-                'capability__in' => array_unique($caps),
-                'orderby' => 'display_name',
-                'number' => 500,
-            ]
+        return array_map(
+            Value::expect_object(...),
+            get_users(
+                [
+                    'capability__in' => array_unique($caps),
+                    'orderby' => 'display_name',
+                    'number' => 500,
+                ]
+            )
         );
     }
 
@@ -129,7 +132,7 @@ final class Settings
         }
         $s = Plugin::settings();
         $users = self::eligible_users();
-        $shown = array_map(static fn (object $u): int => (int) $u->ID, $users);
+        $shown = array_map(static fn (object $u): int => Value::int(Value::property($u, 'ID')), $users);
         $unlisted = array_diff(self::user_ids($s['allowed_users']), $shown);
         $live = Registry::active_categories();
         ?>
@@ -143,7 +146,7 @@ final class Settings
 						<th scope="row">Allowed users</th>
 						<td>
 							<?php foreach ($users as $u) { ?>
-								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[allowed_users][]" value="<?php echo (int) $u->ID; ?>" <?php checked(in_array($u->ID, Value::expect_array($s['allowed_users']), true)); ?>> <?php echo esc_html($u->display_name.' ('.$u->user_login.', '.implode(', ', $u->roles).')'); ?></label>
+								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[allowed_users][]" value="<?php echo esc_attr((string) Value::int(Value::property($u, 'ID'))); ?>" <?php checked(in_array(Value::property($u, 'ID'), Value::expect_array($s['allowed_users']), true)); ?>> <?php echo esc_html(Value::str(Value::property($u, 'display_name')).' ('.Value::str(Value::property($u, 'user_login')).', '.implode(', ', Value::strings(Value::expect_array(Value::property($u, 'roles')))).')'); ?></label>
 							<?php } ?>
 							<input type="hidden" name="<?php echo esc_attr(Plugin::OPTION); ?>[shown_users]" value="<?php echo esc_attr(implode(',', $shown)); ?>">
 							<p class="description">Lists everyone who can edit posts or providers.</p>

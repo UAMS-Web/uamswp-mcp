@@ -56,7 +56,7 @@ final class Gate_Page
     {
         $type = get_post_type_object('provider');
 
-        return $type && current_user_can('manage_options') && current_user_can($type->cap->create_posts) && current_user_can($type->cap->delete_posts);
+        return $type && current_user_can('manage_options') && current_user_can(Value::str($type->cap->create_posts)) && current_user_can(Value::str($type->cap->delete_posts));
     }
 
     private static function key(string $what): string
