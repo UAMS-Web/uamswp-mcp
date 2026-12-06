@@ -23,14 +23,14 @@ final class Audit_Log
 
     public static function table(): string
     {
-        global $wpdb;
+        $wpdb = Value::db();
 
         return $wpdb->prefix.self::TABLE;
     }
 
     public static function install(): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         require_once ABSPATH.'wp-admin/includes/upgrade.php';
         $table = self::table();
         $charset = $wpdb->get_charset_collate();
@@ -67,6 +67,9 @@ final class Audit_Log
 
     /** @var array<string,bool> "ability|user" pairs that already have a finished row in this request. */
     private static array $recorded = [];
+
+    /** request_id()'s value, made once per request. */
+    private static ?string $request_id = null;
 
     /** Has this ability already been recorded (not just attempted) for the current user in this request? */
     public static function recorded(string $ability): bool
@@ -123,7 +126,7 @@ final class Audit_Log
      */
     public static function record(string $ability, array $input, $result, float $seconds, string $note = ''): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         self::$recorded[$ability.'|'.get_current_user_id()] = true;
         if (is_wp_error($result)) {
             $outcome = 'error';
@@ -143,7 +146,7 @@ final class Audit_Log
 
         // Upgrade the 'attempt' row written by wp_ability_invoked in this request, if any.
         $request_id = self::request_id();
-        $pending = $wpdb->get_var($wpdb->prepare('SELECT id FROM '.self::table()." WHERE request_id = %s AND ability = %s AND outcome = 'attempt' ORDER BY id DESC LIMIT 1", $request_id, $ability)); // phpcs:ignore WordPress.DB
+        $pending = $wpdb->get_var(Value::prepare('SELECT id FROM '.self::table()." WHERE request_id = %s AND ability = %s AND outcome = 'attempt' ORDER BY id DESC LIMIT 1", $request_id, $ability)); // phpcs:ignore WordPress.DB
         if ($pending) {
             $wpdb->update( // phpcs:ignore WordPress.DB
                 self::table(),
@@ -182,7 +185,7 @@ final class Audit_Log
      */
     private static function insert(string $ability, $input, string $outcome, string $message, int $ms, int $post_id = 0): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $input = is_array($input) ? $input : [];
         $wpdb->insert( // phpcs:ignore WordPress.DB
             self::table(),
@@ -233,17 +236,16 @@ final class Audit_Log
 
     private static function request_id(): string
     {
-        static $id = null;
-        $id ??= isset($_SERVER['HTTP_MCP_SESSION_ID']) ? sanitize_text_field(Value::text(wp_unslash($_SERVER['HTTP_MCP_SESSION_ID']))).':'.substr(wp_generate_uuid4(), 0, 8) : wp_generate_uuid4(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_text_field() is applied.
+        self::$request_id ??= isset($_SERVER['HTTP_MCP_SESSION_ID']) ? sanitize_text_field(Value::text(wp_unslash($_SERVER['HTTP_MCP_SESSION_ID']))).':'.substr(wp_generate_uuid4(), 0, 8) : wp_generate_uuid4(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_text_field() is applied.
 
-        return $id;
+        return self::$request_id;
     }
 
     public static function purge(): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $days = Value::int(Plugin::settings()['audit_retention']);
-        $wpdb->query($wpdb->prepare('DELETE FROM '.self::table().' WHERE created_at < %s', gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS))); // phpcs:ignore WordPress.DB
+        $wpdb->query(Value::expect_string(Value::prepare('DELETE FROM '.self::table().' WHERE created_at < %s', gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS)))); // phpcs:ignore WordPress.DB
     }
 
     /**
@@ -253,7 +255,7 @@ final class Audit_Log
      */
     public static function recent(int $limit = 100, int $user_id = 0): array
     {
-        global $wpdb;
+        $wpdb = Value::db();
         $sql = 'SELECT * FROM '.self::table();
         if ($user_id) {
             $sql .= $wpdb->prepare(' WHERE user_id = %d', $user_id);

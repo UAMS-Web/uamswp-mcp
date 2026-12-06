@@ -231,6 +231,25 @@ final class Value
         return null;
     }
 
+    /** An object, as a strictly typed object parameter takes it; anything else is a TypeError. */
+    public static function expect_object(mixed $v): object
+    {
+        if (is_object($v)) {
+            return $v;
+        }
+
+        throw self::wrong_type('an object', $v); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- the message holds only a type name.
+    }
+
+    /**
+     * $object->$method(...) on an object nothing has typed, such as an ability or a stand-in for
+     * one. Anything that is not an object is a TypeError, where PHP's own call would be an Error.
+     */
+    public static function call(mixed $object, string $method, mixed ...$args): mixed
+    {
+        return self::expect_object($object)->{$method}(...$args);
+    }
+
     private static function wrong_type(string $wanted, mixed $v): \TypeError
     {
         return new \TypeError(sprintf('Expected %s, %s given', $wanted, get_debug_type($v)));
