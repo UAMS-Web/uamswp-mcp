@@ -105,7 +105,7 @@ final class Block_Compiler
     }
 
     /**
-     * true when any block is allowed, else a list of allowed block names.
+     * true when any block is allowed, else a list of allowed block names (empty when none is).
      *
      * @return true|string[]
      */
@@ -147,6 +147,11 @@ final class Block_Compiler
             if ($override) {
                 remove_filter('get_post_metadata', $override, 10);
             }
+        }
+
+        // get_allowed_block_types() answers true (any block), false (none) or a list of names.
+        if ($allowed === false) {
+            return [];
         }
 
         return is_array($allowed) ? array_values($allowed) : true;
@@ -234,7 +239,9 @@ final class Block_Compiler
 
         $this->errors[] = [
             'field' => $path,
-            'message' => "Block {$name} is not allowed on this template. Allowed: ".implode(', ', $allowed),
+            'message' => $allowed === []
+                ? "Block {$name} is not allowed: no blocks are allowed on this template."
+                : "Block {$name} is not allowed on this template. Allowed: ".implode(', ', $allowed),
         ];
 
         return false;

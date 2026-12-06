@@ -116,6 +116,21 @@ final class BlockCompilerTest extends IntegrationTestCase {
 		$this->assertWPError( $out );
 	}
 
+	public function test_a_site_that_allows_no_blocks_refuses_every_section(): void {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$sections = array( array( 'type' => 'prose', 'markdown' => 'Hello' ) );
+		$c        = new Block_Compiler();
+		$this->assertIsString( $c->compile( $sections, null, 'page' ), 'the default site allows prose' );
+
+		add_filter( 'allowed_block_types_all', '__return_false', 999 ); // After the UAMS 2020 theme's list at 100 and 110.
+		$out = $c->compile( $sections, null, 'page' );
+		$this->assertWPError( $out );
+		$this->assertSame(
+			array( 'Block core/paragraph is not allowed: no blocks are allowed on this template.' ),
+			wp_list_pluck( $out->get_error_data()['errors'], 'message' )
+		);
+	}
+
 	public function test_template_whitelist_applies_to_new_pages_and_template_changes(): void {
 		$registry = \WP_Block_Type_Registry::get_instance();
 		if ( ! $registry->is_registered( 'acf/hero' ) || ! $registry->is_registered( 'acf/cta' ) ) {
