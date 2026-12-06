@@ -176,6 +176,8 @@ it('reads a missing meta row key from the journal as an undefined key, not as an
     Functions\when('get_current_blog_id')->justReturn(9421);
     Functions\when('clean_post_cache')->justReturn(null);
     Functions\when('wp_cache_delete')->justReturn(true);
+    // Another test in the process may have defined FWP(), so stub it to a plain return.
+    Functions\when('FWP')->justReturn(null);
 
     [, $warnings] = level9_warnings(static function (): void {
         Change_Journal::restore(41, ['post' => ['ID' => 41], 'meta' => [null], 'terms' => [], 'tables' => []]);
