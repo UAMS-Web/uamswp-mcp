@@ -253,6 +253,14 @@ describe('diff-provider', function (): void {
             ->and(array_column(cli_test_calls('log'), 1))->not->toContain(5);
     });
 
+    it('refuses a runner config that is an ArrayAccess object, which it once read as an array', function (): void {
+        cli_test_compare(0, ['diffs' => []]);
+        WP_CLI::$runner = (object) ['config' => new ArrayObject(['url' => 'https://example.test/sub/'])];
+
+        expect(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']))
+            ->toThrow(Error::class, 'Cannot use object of type ArrayObject as array');
+    });
+
     it('writes a twin, compares it in a fresh process, deletes it, and passes', function (): void {
         cli_test_compare(0, ['diffs' => [], 'notes' => ['Compared 2 fields.']]);
         WP_CLI::$runner = (object) ['config' => ['url' => 'https://example.test/sub/', 'path' => '/srv/wp']];
