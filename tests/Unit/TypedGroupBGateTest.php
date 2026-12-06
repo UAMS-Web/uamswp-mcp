@@ -15,7 +15,7 @@ use UAMSWP\MCP\Services\Provider_Gate;
 use UAMSWP\MCP\Services\Value;
 
 /** A $wpdb whose queries fail: no rows, no table. */
-final class TypedGroupBDb
+class TypedGroupBDb
 {
     public string $prefix = 'wp_';
 
@@ -39,6 +39,15 @@ final class TypedGroupBDb
     public function get_var(string $query): mixed
     {
         return null;
+    }
+}
+
+/** A $wpdb whose list query returns rows as arrays, not objects. */
+final class TypedGroupBArrayRowsDb extends TypedGroupBDb
+{
+    public function get_results(string $query): mixed
+    {
+        return str_contains($query, 'postmeta') ? [['meta_id' => 1, 'post_id' => 7, 'meta_value' => 'a:0:{}']] : null;
     }
 }
 
@@ -77,6 +86,29 @@ it('warns and still deletes the twin when the list query fails', function (): vo
 
     expect($removed)->toBe(['lists' => 0, 'rows' => 0])
         ->and($warnings)->toBe([[E_USER_WARNING, 'foreach() argument must be of type array|object, null given']]);
+});
+
+it('warns at user level for a list row that is not an object, and still deletes the twin', function (): void {
+    Functions\when('maybe_unserialize')->returnArg();
+    $GLOBALS['wpdb'] = new TypedGroupBArrayRowsDb;
+    Functions\when('get_post')->justReturn((object) ['post_type' => 'provider', 'post_status' => 'draft', 'post_title' => 'Someone (MCP twin)']);
+    Functions\expect('wp_delete_post')->once()->with(41, true);
+
+    $warnings = [];
+    set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+        $warnings[] = [$level, $message];
+
+        return true;
+    });
+
+    try {
+        $removed = Provider_Gate::remove_twin(41);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($removed)->toBe(['lists' => 0, 'rows' => 0])
+        ->and($warnings)->toBe([[E_USER_WARNING, 'Attempt to read property "meta_value" on array']]);
 });
 
 // cspell:ignore wpdb
