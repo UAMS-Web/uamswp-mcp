@@ -202,6 +202,23 @@ describe('sanitize', function (): void {
         expect(Settings::sanitize(['enabled_categories' => 'uamswp-kb'])['enabled_categories'])->toBe(['uamswp-kb']);
     });
 
+    it('reads a category that is itself an array as "Array", with one warning at user level', function (): void {
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        });
+        try {
+            $out = Settings::sanitize(['enabled_categories' => [['x']]]);
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($out['enabled_categories'])->toBe([])
+            ->and($warnings)->toBe([[E_USER_WARNING, 'Array to string conversion']]);
+    });
+
     it('keeps rate limits at zero or more, and retention at a week or more', function (): void {
         $out = Settings::sanitize([
             'rate_limit_reads' => '-5',
