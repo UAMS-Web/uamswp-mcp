@@ -21,8 +21,8 @@ final class Media
      */
     public static function from_url(array $args)
     {
-        $url = esc_url_raw((string) ($args['url'] ?? ''));
-        $alt = trim((string) ($args['alt'] ?? ''));
+        $url = esc_url_raw(Value::str($args['url'] ?? ''));
+        $alt = trim(Value::str($args['alt'] ?? ''));
         if (! $url || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return new WP_Error('uamswp_bad_url', 'A valid http(s) URL is required.');
         }
@@ -64,14 +64,14 @@ final class Media
             'name' => sanitize_file_name(basename(wp_parse_url($url, PHP_URL_PATH) ?: 'upload')),
             'tmp_name' => $tmp,
         ];
-        $attach_to = (int) ($args['attach_to'] ?? 0);
+        $attach_to = Value::int($args['attach_to'] ?? 0);
         $post_data = [];
         if (! empty($args['title'])) {
-            $post_data['post_title'] = sanitize_text_field($args['title']);
+            $post_data['post_title'] = sanitize_text_field(Value::text($args['title']));
         }
 
         if (! empty($args['caption'])) {
-            $post_data['post_excerpt'] = sanitize_text_field($args['caption']);
+            $post_data['post_excerpt'] = sanitize_text_field(Value::text($args['caption']));
         }
 
         $id = media_handle_sideload($file, $attach_to, null, $post_data);
@@ -84,15 +84,15 @@ final class Media
         update_post_meta($id, '_wp_attachment_image_alt', $alt);
         // Theme media-credit conventions (lib/media-credit.php).
         if (! empty($args['credit'])) {
-            update_post_meta($id, '_media_credit', sanitize_text_field($args['credit']));
+            update_post_meta($id, '_media_credit', sanitize_text_field(Value::text($args['credit'])));
         }
 
         if (! empty($args['source_url'])) {
-            update_post_meta($id, '_wp_attachment_source_url', esc_url_raw($args['source_url']));
+            update_post_meta($id, '_wp_attachment_source_url', esc_url_raw(Value::scalar($args['source_url'])));
         }
 
         if (! empty($args['source_name'])) {
-            update_post_meta($id, '_wp_attachment_source_name', sanitize_text_field($args['source_name']));
+            update_post_meta($id, '_wp_attachment_source_name', sanitize_text_field(Value::text($args['source_name'])));
         }
 
         $meta = wp_get_attachment_metadata($id);
