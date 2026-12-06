@@ -100,9 +100,9 @@ final class Content
                     ]
                 ),
                 'required' => ['post_id'],
-                'permission' => static fn ($in) => ! empty($in['post_id']) ? current_user_can('edit_post', (int) $in['post_id']) : current_user_can('edit_pages'),
+                'permission' => static fn (array $in) => ! empty($in['post_id']) ? current_user_can('edit_post', Value::int($in['post_id'])) : current_user_can('edit_pages'),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write('page', (int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write('page', Value::int($in['post_id']), $in),
             ],
             'create-post' => [
                 'label' => 'Create post',
@@ -150,9 +150,9 @@ final class Content
                     ]
                 ),
                 'required' => ['post_id'],
-                'permission' => static fn ($in) => ! empty($in['post_id']) ? current_user_can('edit_post', (int) $in['post_id']) : current_user_can('edit_posts'),
+                'permission' => static fn (array $in) => ! empty($in['post_id']) ? current_user_can('edit_post', Value::int($in['post_id'])) : current_user_can('edit_posts'),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write('post', (int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write('post', Value::int($in['post_id']), $in),
             ],
             'media-from-url' => [
                 'label' => 'Sideload media from URL',
@@ -203,7 +203,7 @@ final class Content
                     ],
                 ],
                 'required' => ['post_id', 'status'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'execute' => [self::class, 'set_status'],
             ],
             'trash-content' => [
@@ -218,7 +218,7 @@ final class Content
                     ],
                 ],
                 'required' => ['post_id', 'confirm'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('delete_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('delete_post', Value::int($in['post_id'])),
                 'execute' => static function (array $in): WP_Error|array {
                     if (empty($in['confirm'])) {
                         return new WP_Error('uamswp_confirm', 'confirm: true is required to trash content.');
@@ -227,14 +227,14 @@ final class Content
                     if (! empty($in['dry_run'])) {
                         return [
                             'dry_run' => true,
-                            'would_trash' => (int) $in['post_id'],
+                            'would_trash' => Value::int($in['post_id']),
                         ];
                     }
 
-                    $r = wp_trash_post((int) $in['post_id']);
+                    $r = wp_trash_post(Value::int($in['post_id']));
 
                     return $r ? [
-                        'post_id' => (int) $in['post_id'],
+                        'post_id' => Value::int($in['post_id']),
                         'status' => 'trash',
                     ] : new WP_Error('uamswp_trash_failed', 'Could not trash the post.');
                 },
@@ -445,7 +445,7 @@ final class Content
             }
 
             if (! current_user_can(Value::str($obj->cap->publish_posts))) {
-                return new WP_Error('uamswp_forbidden', "You cannot publish {$obj->labels->name}. Set status to pending for review instead.", ['status' => 403]);
+                return new WP_Error('uamswp_forbidden', 'You cannot publish '.Value::str($obj->labels->name).'. Set status to pending for review instead.', ['status' => 403]);
             }
 
             if (empty($in['confirm'])) {

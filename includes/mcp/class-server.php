@@ -45,7 +45,7 @@ final class Server
             self::ROUTE,
             'UAMS Web Services',
             'Create and update UAMS WordPress content: pages, posts, knowledge base articles, and uamshealth.com clinical content. New content is always a draft. '.Review_Queue::HOLD_RULE.' Tell the user when that happens. To find out later what happened to a change, call uamswp-get-change with its change number; do not assume it is still waiting. An administrator can undo an applied change, except a provider or location change made before ACF Custom Database Tables was turned off.',
-            UAMSWP_MCP_VERSION,
+            Value::expect_string(UAMSWP_MCP_VERSION),
             [HttpTransport::class],
             ErrorLogMcpErrorHandler::class,
             null,

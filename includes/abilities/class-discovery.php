@@ -156,8 +156,8 @@ final class Discovery
                     ],
                 ],
                 'required' => ['change_id'],
-                'permission' => static fn (array $in): bool => Review_Queue::may_read((int) ($in['change_id'] ?? 0)),
-                'execute' => static fn (array $in): WP_Error|array => Review_Queue::summary((int) $in['change_id']) ?? new WP_Error('uamswp_change', 'There is no change #'.(int) $in['change_id'].'.'),
+                'permission' => static fn (array $in): bool => Review_Queue::may_read(Value::int($in['change_id'] ?? 0)),
+                'execute' => static fn (array $in): WP_Error|array => Review_Queue::summary(Value::int($in['change_id'])) ?? new WP_Error('uamswp_change', 'There is no change #'.Value::int($in['change_id']).'.'),
             ],
             'list-audit' => [
                 'label' => 'List audit log',
@@ -171,7 +171,7 @@ final class Discovery
                     ],
                 ],
                 'permission' => static fn () => current_user_can('manage_options'),
-                'execute' => static fn (array $in): array => ['rows' => Audit_Log::recent((int) ($in['limit'] ?? 50))],
+                'execute' => static fn (array $in): array => ['rows' => Audit_Log::recent(Value::int($in['limit'] ?? 50))],
             ],
         ];
     }
@@ -252,8 +252,8 @@ final class Discovery
                 'hierarchical' => (bool) $pt->hierarchical,
                 'supports' => array_keys(array_filter(get_all_post_type_supports($pt->name))),
                 'taxonomies' => get_object_taxonomies($pt->name),
-                'can_edit' => current_user_can($pt->cap->edit_posts),
-                'can_publish' => current_user_can($pt->cap->publish_posts),
+                'can_edit' => current_user_can(Value::str($pt->cap->edit_posts)),
+                'can_publish' => current_user_can(Value::str($pt->cap->publish_posts)),
                 'cap_family' => $pt->cap->edit_posts,
                 'abilities' => self::abilities_for_type($pt->name),
             ];
@@ -363,7 +363,7 @@ final class Discovery
             foreach ((array) $group as $rule) {
                 $rule = Value::lookup($rule);
                 $f = function_exists('acf_get_field') ? acf_get_field($rule['field'] ?? '') : null;
-                $rules[] = Value::str($f ? $f['name'] : ($rule['field'] ?? '?')).' '.Value::str($rule['operator'] ?? '==').' '.Value::str($rule['value'] ?? '');
+                $rules[] = Value::str($f ? Value::row($f)['name'] : ($rule['field'] ?? '?')).' '.Value::str($rule['operator'] ?? '==').' '.Value::str($rule['value'] ?? '');
             }
 
             $groups[] = implode(' AND ', $rules);
@@ -517,7 +517,7 @@ final class Discovery
     {
         $obj = get_post_type_object($type);
 
-        return $obj && current_user_can($obj->cap->edit_posts);
+        return $obj && current_user_can(Value::str($obj->cap->edit_posts));
     }
 
     /**
@@ -547,7 +547,7 @@ final class Discovery
         }
 
         $res = $r->post(array_filter([Value::str($in['post_type'] ?? '')]), $in['reference']);
-        $visible = (static fn ($id): bool => get_post_status((int) $id) === 'publish' || current_user_can('edit_post', (int) $id));
+        $visible = (static fn ($id): bool => get_post_status(Value::int($id)) === 'publish' || current_user_can('edit_post', Value::int($id)));
         if (is_wp_error($res)) {
             $cands = array_values(
                 array_filter(

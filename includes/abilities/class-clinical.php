@@ -167,9 +167,9 @@ final class Clinical
                 'description' => 'Partial update of an existing '.$cfg['label'].'. Only supplied fields change; the whole record is re-validated and re-derived.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $post),
                 'required' => ['post_id'],
-                'permission' => static fn ($in) => ! empty($in['post_id']) ? current_user_can('edit_post', (int) $in['post_id']) : current_user_can($caps['edit']),
+                'permission' => static fn (array $in) => ! empty($in['post_id']) ? current_user_can('edit_post', Value::int($in['post_id'])) : current_user_can($caps['edit']),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write($type, (int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write($type, Value::int($in['post_id']), $in),
             ];
         }
 
@@ -200,8 +200,8 @@ final class Clinical
             // The source type's edit capability, not edit_posts, so provider editors such as
             // doc_editor can link from providers they may edit. link_content() then checks
             // edit_post on the source record itself.
-            'permission' => static function ($in): bool {
-                $type = (string) ($in['from_type'] ?? '');
+            'permission' => static function (array $in): bool {
+                $type = Value::str($in['from_type'] ?? '');
 
                 return post_type_exists($type) && current_user_can(self::caps($type)['edit']);
             },
@@ -342,7 +342,7 @@ final class Clinical
                 return $img;
             }
 
-            $post['meta_input']['_thumbnail_id'] = (int) $img;
+            $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
         $fields = (array) ($in['fields'] ?? []);
@@ -370,8 +370,9 @@ final class Clinical
                     }
 
                     // FacetWP indexes on acf/save_post already; make sure the index sees the final post row.
-                    if (function_exists('FWP') && isset(FWP()->indexer)) {
-                        FWP()->indexer->index($id);
+                    $facetwp = function_exists('FWP') ? FWP() : null;
+                    if (is_object($facetwp) && isset($facetwp->indexer)) {
+                        Value::call($facetwp->indexer, 'index', $id);
                     }
                 },
             ]
