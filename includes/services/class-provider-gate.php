@@ -302,6 +302,17 @@ final class Provider_Gate
         foreach (get_object_taxonomies('provider') as $tax) {
             $a = wp_get_object_terms($ref, $tax, ['fields' => 'ids']);
             $b = wp_get_object_terms($twin, $tax, ['fields' => 'ids']);
+            if (is_wp_error($a) || is_wp_error($b)) {
+                // Terms that cannot be read were not compared, so the gate must not pass.
+                $diffs[] = [
+                    'what' => 'terms:'.$tax,
+                    'reference' => is_wp_error($a) ? 'UNREADABLE' : 'read',
+                    'twin' => is_wp_error($b) ? 'UNREADABLE' : 'read',
+                ];
+
+                continue;
+            }
+
             sort($a);
             sort($b);
             if ($a !== $b) {
@@ -605,7 +616,7 @@ final class Provider_Gate
      */
     private function short($v): string
     {
-        $s = is_array($v) ? wp_json_encode($v) : (string) $v;
+        $s = is_array($v) ? (string) wp_json_encode($v) : (string) $v;
 
         return mb_strlen($s) > 60 ? mb_substr($s, 0, 57).'...' : $s;
     }

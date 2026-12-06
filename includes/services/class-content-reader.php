@@ -47,7 +47,7 @@ final class Content_Reader
             'edit_url' => get_edit_post_link($post, 'raw'),
             'excerpt' => self::text($post->post_excerpt, $full),
             'template' => get_page_template_slug($post) ?: 'default',
-            'featured_image' => self::image(get_post_thumbnail_id($post)),
+            'featured_image' => self::image((int) get_post_thumbnail_id($post)),
             'terms' => self::terms($post),
             'origin' => get_post_meta($post->ID, Audit_Log::META, true) ?: null,
         ];

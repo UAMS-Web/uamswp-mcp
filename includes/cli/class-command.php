@@ -85,11 +85,11 @@ final class Command
                 $out['reason'] = Registry::refusal('uamswp/'.$args[0], $input);
             }
 
-            WP_CLI::error(wp_json_encode($out, JSON_PRETTY_PRINT), false);
+            WP_CLI::error((string) wp_json_encode($out, JSON_PRETTY_PRINT), false);
             exit(1);
         }
 
-        WP_CLI::line(wp_json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        WP_CLI::line((string) wp_json_encode($result, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
     }
 
     /**
@@ -133,7 +133,9 @@ final class Command
         WP_CLI::log('Writing twin of #'.$ref.' ('.$post->post_title.') with '.count($built['input']).' fields …');
         $twin = $gate->write_twin($ref, $built['input']);
         if (is_wp_error($twin)) {
-            WP_CLI::error(wp_json_encode($twin->get_error_data(), JSON_PRETTY_PRINT));
+            WP_CLI::error((string) wp_json_encode($twin->get_error_data(), JSON_PRETTY_PRINT));
+
+            return; // error() exits; its stub does not say so.
         }
 
         WP_CLI::log('Twin is #'.$twin);
@@ -215,7 +217,7 @@ final class Command
         }
 
         $out = (new Provider_Gate)->compare($ref, $twin);
-        WP_CLI::line(wp_json_encode($out));
+        WP_CLI::line((string) wp_json_encode($out));
     }
 
     /**
@@ -257,6 +259,8 @@ final class Command
         $u = is_numeric($user) ? get_userdata((int) $user) : get_user_by('login', $user);
         if (! $u) {
             WP_CLI::error('Unknown user '.$user);
+
+            return; // error() exits; its stub does not say so.
         }
 
         wp_set_current_user($u->ID);

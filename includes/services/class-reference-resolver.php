@@ -30,12 +30,12 @@ final class Reference_Resolver
 
         $ref = trim((string) $ref);
         $t = get_term_by('slug', sanitize_title($ref), $taxonomy);
-        if ($t) {
+        if ($t instanceof \WP_Term) {
             return (int) $t->term_id;
         }
 
         $t = get_term_by('name', $ref, $taxonomy);
-        if ($t) {
+        if ($t instanceof \WP_Term) {
             return (int) $t->term_id;
         }
 

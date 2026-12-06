@@ -28,7 +28,7 @@ final class Block_Compiler
 {
     private Reference_Resolver $resolver;
 
-    /** @var string[] */
+    /** @var array<array<mixed>|string> */
     private array $errors = [];
 
     public function __construct(?Reference_Resolver $resolver = null)
@@ -156,7 +156,7 @@ final class Block_Compiler
      * @phpstan-impure
      *
      * @param  mixed  $section
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      * @return array<mixed>[]|null parsed blocks or null on error.
      */
     private function compile_section($section, string $path, $allowed): ?array
@@ -224,7 +224,7 @@ final class Block_Compiler
     }
 
     /**
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      */
     private function block_allowed(string $name, $allowed, string $path): bool
     {
@@ -244,7 +244,7 @@ final class Block_Compiler
      * Build a parsed acf/<name> block from field values keyed by field name.
      *
      * @param  array<mixed>  $fields_by_name
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      * @return array<mixed>|null
      */
     private function acf_block(string $short, array $fields_by_name, $allowed, string $path): ?array
@@ -633,13 +633,13 @@ final class Block_Compiler
     /* ------------------------------------------------------------------ */
 
     /**
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      * @return array<mixed>
      */
     private function prose_blocks(string $markdown, $allowed, string $path): array
     {
         $blocks = [];
-        $lines = preg_split('/\r\n|\r|\n/', trim($markdown));
+        $lines = preg_split('/\r\n|\r|\n/', trim($markdown)) ?: [];
         /** @var list<string> $para */
         $para = [];
         /** @var array{ordered: bool, items: list<string>}|null $list */

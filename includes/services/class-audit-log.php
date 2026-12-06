@@ -206,7 +206,10 @@ final class Audit_Log
      */
     private static function hash(array $input): string
     {
-        return sha1(wp_json_encode($input));
+        $json = wp_json_encode($input);
+
+        // Input that cannot be encoded still gets a hash of its own.
+        return sha1($json === false ? serialize($input) : $json); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
     }
 
     /**

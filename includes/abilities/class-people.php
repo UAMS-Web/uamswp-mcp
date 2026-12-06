@@ -164,17 +164,22 @@ final class People
                 'label' => 'List people groups',
                 'description' => 'The People Showcase taxonomies enabled on this site (names vary per site) and their terms.',
                 'readonly' => true,
-                'execute' => static function (): array {
+                'execute' => static function (): WP_Error|array {
                     $out = [];
                     foreach (self::taxonomies() as $tax => $slot) {
+                        $list = Discovery::list_terms(
+                            [
+                                'taxonomy' => $tax,
+                                'limit' => 500,
+                            ]
+                        );
+                        if (is_wp_error($list)) {
+                            return $list;
+                        }
+
                         $out[$tax] = [
                             'label' => $slot['label'],
-                            'terms' => Discovery::list_terms(
-                                [
-                                    'taxonomy' => $tax,
-                                    'limit' => 500,
-                                ]
-                            )['terms'] ?? [],
+                            'terms' => $list['terms'] ?? [],
                         ];
                     }
 
@@ -372,6 +377,10 @@ final class People
         }
 
         $record = Content_Reader::read($id);
+        if (is_wp_error($record)) {
+            return $record;
+        }
+
         $record['people'] = [];
         foreach ($fields as $slug => $f) {
             $record['people'][$slug] = get_post_meta($id, $f['key'], true);
