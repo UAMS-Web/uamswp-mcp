@@ -260,7 +260,7 @@ final class Gate_Page
 						<td>
 							<select id="uamswp-gate-ref" name="reference">
 								<?php foreach ($recent as $p) { ?>
-									<option value="<?php echo (int) $p->ID; ?>">#<?php echo (int) $p->ID; ?> <?php echo esc_html($p->post_title); ?> (<?php echo esc_html(get_the_date('Y-m-d', $p)); ?>)</option>
+									<option value="<?php echo (int) $p->ID; ?>">#<?php echo (int) $p->ID; ?> <?php echo esc_html($p->post_title); ?> (<?php echo esc_html((string) get_the_date('Y-m-d', $p)); ?>)</option>
 								<?php } ?>
 							</select>
 							<p class="description">The 10 most recently created published providers (the date shown can be edited, so it may be older). Use one created recently in the admin form; older providers can fail on data saved by older versions of the site.</p>

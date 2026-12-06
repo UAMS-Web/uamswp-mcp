@@ -157,7 +157,7 @@ final class Change_Journal
     public static function on_insert($post_id, $post = null, $update = false): void
     {
         // Revisions are WordPress's own history of the change; undo leaves them.
-        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type($post_id), ['revision', 'customize_changeset'], true)) {
+        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type((int) $post_id), ['revision', 'customize_changeset'], true)) {
             self::$created[] = (int) $post_id;
         }
     }

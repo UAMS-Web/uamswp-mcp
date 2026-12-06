@@ -308,11 +308,10 @@ final class Discovery
 
         if (! empty($in['taxonomy'])) {
             $tax = (string) $in['taxonomy'];
-            if (! taxonomy_exists($tax)) {
+            $obj = get_taxonomy($tax);
+            if (! $obj) {
                 return new WP_Error('uamswp_no_taxonomy', "Taxonomy {$tax} is not registered.");
             }
-
-            $obj = get_taxonomy($tax);
 
             return [
                 'taxonomy' => $tax,
@@ -488,6 +487,10 @@ final class Discovery
         $q = new \WP_Query(Plain_Search::args($args));
         $out = [];
         foreach ($q->posts as $p) {
+            if (! $p instanceof \WP_Post) {
+                continue;
+            }
+
             $out[] = [
                 'post_id' => $p->ID,
                 'title' => $p->post_title,

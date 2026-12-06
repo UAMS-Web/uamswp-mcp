@@ -87,7 +87,7 @@ final class Settings
      * who can edit posts or, where Find-a-Doc is active, providers (a doc_editor can only edit
      * providers; #68).
      *
-     * @return object[]
+     * @return array<object{ID: int, display_name: string, user_login: string, roles: string[]}>
      */
     private static function eligible_users(): array
     {

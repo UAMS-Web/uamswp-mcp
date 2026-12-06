@@ -280,6 +280,10 @@ final class Kb
             $q = new \WP_Query(Plain_Search::args($kb));
             $out = [];
             foreach ($q->posts as $p) {
+                if (! $p instanceof \WP_Post) {
+                    continue;
+                }
+
                 $out[] = [
                     'post_id' => $p->ID,
                     'title' => $p->post_title,
@@ -358,6 +362,9 @@ final class Kb
         }
 
         $term = get_term($term_id, $tax);
+        if (! $term instanceof \WP_Term) {
+            return is_wp_error($term) ? $term : new WP_Error('uamswp_no_term', "The new topic {$term_id} could not be read back.");
+        }
 
         return [
             'term_id' => $term_id,
@@ -445,6 +452,10 @@ final class Kb
         );
         $out = [];
         foreach ($q->posts as $p) {
+            if (! $p instanceof \WP_Post) {
+                continue;
+            }
+
             $out[] = [
                 'post_id' => $p->ID,
                 'title' => $p->post_title,
