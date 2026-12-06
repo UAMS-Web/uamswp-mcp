@@ -14,7 +14,7 @@
  * before any test, and every mutant is scored as killed. With the floor tests
  * skipped, the named-file run leaves their 6 mutants alive, as it should.
  * The one line no test reaches is the ABSPATH guard, which runs as the file
- * loads. One mutant survives as equivalent: the (string) cast on the
+ * loads. One mutant survives as equivalent: the Value::str() call on the
  * submitted shown_users in sanitize(). The page sends it as a string, and
  * this file is not strict_types, so explode() would convert any other scalar
  * the same way.
