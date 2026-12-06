@@ -33,8 +33,8 @@ final class Command
             $a = wp_get_ability($name);
             $rows[] = [
                 'ability' => $name,
-                'category' => $a ? $a->get_category() : '',
-                'label' => $a ? $a->get_label() : '',
+                'category' => $a ? Value::call($a, 'get_category') : '',
+                'label' => $a ? Value::call($a, 'get_label') : '',
             ];
         }
 
@@ -75,7 +75,7 @@ final class Command
             WP_CLI::error('Input must be a JSON object.');
         }
 
-        $result = $ability->execute($input);
+        $result = Value::call($ability, 'execute', $input);
         if (is_wp_error($result)) {
             $out = [
                 'code' => $result->get_error_code(),
@@ -149,12 +149,14 @@ final class Command
         // stale (ACF Custom Database Tables keeps per-request state); a new process reads what is stored.
         $runner = WP_CLI::get_runner();
         $cmd = 'uamswp-mcp compare-provider --reference='.$ref.' --twin='.$twin;
-        if (! empty($runner->config['url'])) {
-            $cmd .= ' --url='.$runner->config['url'];
+        // ?? keeps the read as quiet as empty() on the property was, magic getter included.
+        $config = Value::lookup(is_object($runner) ? ($runner->config ?? null) : null);
+        if (! empty($config['url'])) {
+            $cmd .= ' --url='.Value::str($config['url']);
         }
 
-        if (! empty($runner->config['path'])) {
-            $cmd .= ' --path='.$runner->config['path'];
+        if (! empty($config['path'])) {
+            $cmd .= ' --path='.Value::str($config['path']);
         }
 
         $run = WP_CLI::runcommand(
