@@ -44,7 +44,7 @@ final class ProviderGateTablesTest extends IntegrationTestCase {
 		$charset = $wpdb->get_charset_collate();
 		// phpcs:disable WordPress.DB
 		$wpdb->query( "CREATE TABLE {$wpdb->prefix}uamswp_physicians ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, physician_npi VARCHAR(20) NULL, physician_locations LONGTEXT NULL, physician_prefix VARCHAR(20) NULL, physician_hidden VARCHAR(5) NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
-		$wpdb->query( "CREATE TABLE {$wpdb->prefix}uamswp_locations ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, location_physicians LONGTEXT NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
+		$wpdb->query( "CREATE TABLE {$wpdb->prefix}uamswp_locations ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, location_physicians LONGTEXT NULL, physician_locations LONGTEXT NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
 		$wpdb->query( "CREATE TABLE {$wpdb->prefix}facetwp_index ( id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, post_id BIGINT UNSIGNED NOT NULL, facet_name VARCHAR(50) NULL, PRIMARY KEY (id) ) ENGINE=InnoDB {$charset}" );
 		// phpcs:enable
 	}
