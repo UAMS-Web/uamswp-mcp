@@ -10,6 +10,7 @@ namespace UAMSWP\MCP\Cli;
 use UAMSWP\MCP\Abilities\Registry;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Provider_Gate;
+use UAMSWP\MCP\Services\Value;
 use WP_CLI;
 
 use function WP_CLI\Utils\format_items;
@@ -61,14 +62,15 @@ final class Command
      */
     public function run(array $args, array $assoc): void
     {
-        $this->become($assoc['user'] ?? '');
+        $this->become(Value::expect_string($assoc['user'] ?? ''));
         wp_get_abilities();
-        $ability = wp_get_ability('uamswp/'.$args[0]);
+        $name = Value::str($args[0]);
+        $ability = wp_get_ability('uamswp/'.$name);
         if (! $ability) {
-            WP_CLI::error('Unknown ability uamswp/'.$args[0]);
+            WP_CLI::error('Unknown ability uamswp/'.$name);
         }
 
-        $input = isset($assoc['input']) ? json_decode($assoc['input'], true) : [];
+        $input = isset($assoc['input']) ? json_decode(Value::expect_string($assoc['input']), true) : [];
         if (isset($assoc['input']) && ! is_array($input)) {
             WP_CLI::error('Input must be a JSON object.');
         }
@@ -82,7 +84,7 @@ final class Command
             ];
             // WordPress replaces a refusal's reason with its own message on this path; add it back.
             if ($result->get_error_code() === 'ability_invalid_permissions') {
-                $out['reason'] = Registry::refusal('uamswp/'.$args[0], $input);
+                $out['reason'] = Registry::refusal('uamswp/'.$name, Value::expect_array($input));
             }
 
             WP_CLI::error((string) wp_json_encode($out, JSON_PRETTY_PRINT), false);
@@ -116,8 +118,8 @@ final class Command
      */
     public function diff_provider(array $args, array $assoc): void
     {
-        $this->become($assoc['user'] ?? '');
-        $ref = (int) ($assoc['reference'] ?? 0);
+        $this->become(Value::expect_string($assoc['user'] ?? ''));
+        $ref = Value::int($assoc['reference'] ?? 0);
         if (! $ref || get_post_type($ref) !== 'provider') {
             WP_CLI::error('--reference must be a provider ID.');
         }
@@ -163,17 +165,19 @@ final class Command
                 'exit_error' => false,
             ]
         );
-        $out = json_decode((string) $run->stdout, true);
-        if ((int) $run->return_code !== 0 || ! is_array($out)) {
+        $out = json_decode(Value::str(Value::property($run, 'stdout')), true);
+        $code = Value::int(Value::property($run, 'return_code'));
+        if ($code !== 0 || ! is_array($out)) {
             if (empty($assoc['keep'])) {
                 Provider_Gate::remove_twin($twin);
             }
 
-            WP_CLI::error('compare-provider failed (exit '.(int) $run->return_code.'): '.trim((string) $run->stderr));
+            WP_CLI::error('compare-provider failed (exit '.$code.'): '.trim(Value::str(Value::property($run, 'stderr'))));
         }
 
+        $out = Value::lookup($out);
         foreach ((array) ($out['notes'] ?? []) as $note) {
-            WP_CLI::log($note);
+            WP_CLI::log(Value::str($note));
         }
 
         $diffs = (array) ($out['diffs'] ?? []);
@@ -213,8 +217,8 @@ final class Command
      */
     public function compare_provider(array $args, array $assoc): void
     {
-        $ref = (int) ($assoc['reference'] ?? 0);
-        $twin = (int) ($assoc['twin'] ?? 0);
+        $ref = Value::int($assoc['reference'] ?? 0);
+        $twin = Value::int($assoc['twin'] ?? 0);
         if (get_post_type($ref) !== 'provider' || get_post_type($twin) !== 'provider') {
             WP_CLI::error('--reference and --twin must be provider IDs.');
         }
@@ -233,7 +237,7 @@ final class Command
      */
     public function audit(array $args, array $assoc): void
     {
-        $rows = Audit_Log::recent((int) ($assoc['limit'] ?? 50));
+        $rows = Audit_Log::recent(Value::int($assoc['limit'] ?? 50));
         format_items('table', $rows, ['id', 'created_at', 'user_id', 'ability', 'post_id', 'outcome', 'duration_ms', 'message']);
     }
 

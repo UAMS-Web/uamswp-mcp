@@ -12,6 +12,7 @@ namespace UAMSWP\MCP\Admin;
 
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Provider_Gate;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
@@ -78,8 +79,8 @@ final class Gate_Page
             wp_die('You need to be a site administrator who can create and delete providers.', 403);
         }
         check_admin_referer(self::ACTION);
-        $ref = absint(wp_unslash($_POST['reference_other'] ?? ''));
-        $ref = $ref ?: absint(wp_unslash($_POST['reference'] ?? ''));
+        $ref = absint(Value::int(wp_unslash($_POST['reference_other'] ?? ''))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Value::int() and absint() leave only a number.
+        $ref = $ref ?: absint(Value::int(wp_unslash($_POST['reference'] ?? ''))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Value::int() and absint() leave only a number.
         $keep = ! empty($_POST['keep']);
         if (! $ref || get_post_type($ref) !== 'provider') {
             self::finish($ref, new WP_Error('uamswp_gate', 'Pick a provider, or enter a provider ID.'), 0, 0);
@@ -128,12 +129,12 @@ final class Gate_Page
         if (! is_array($pending)) {
             return; // Already compared (page reloaded) or expired; the stored result, if any, still shows.
         }
-        $ref = (int) $pending['reference'];
-        $twin = (int) $pending['twin'];
+        $ref = Value::int($pending['reference']);
+        $twin = Value::int($pending['twin']);
         // Only ever compare or delete a draft twin this screen made.
         $tp = get_post($twin);
         if (! $tp || $tp->post_type !== 'provider' || $tp->post_status !== 'draft' || ! str_ends_with($tp->post_title, Provider_Gate::TWIN_SUFFIX)) {
-            self::finish($ref, new WP_Error('uamswp_gate', 'The twin #'.$twin.' is no longer a draft twin; nothing compared.'), $twin, (float) $pending['seconds']);
+            self::finish($ref, new WP_Error('uamswp_gate', 'The twin #'.$twin.' is no longer a draft twin; nothing compared.'), $twin, Value::float($pending['seconds']));
 
             return;
         }
@@ -141,10 +142,10 @@ final class Gate_Page
         $out = (new Provider_Gate)->compare($ref, $twin);
         $notes = array_merge(
             array_map(
-                static fn ($s): string => 'Skipped '.$s.'.',
+                static fn ($s): string => 'Skipped '.Value::str($s).'.',
                 (array) $pending['skipped']
             ),
-            ['Twin #'.$twin.' written with '.(int) $pending['fields'].' fields.'],
+            ['Twin #'.$twin.' written with '.Value::int($pending['fields']).' fields.'],
             $out['notes']
         );
         if (empty($pending['keep'])) {
@@ -155,7 +156,7 @@ final class Gate_Page
         } else {
             $notes[] = 'Twin kept as a draft: '.get_edit_post_link($twin, 'raw');
         }
-        self::finish($ref, $out['diffs'], $twin, (float) $pending['seconds'] + microtime(true) - $start, $notes);
+        self::finish($ref, $out['diffs'], $twin, Value::float($pending['seconds']) + microtime(true) - $start, $notes);
     }
 
     /**
@@ -218,33 +219,34 @@ final class Gate_Page
 			<p>Checks that the MCP plugin saves a provider exactly the way the admin form does. It copies a provider into a new <strong>draft</strong> through the plugin, compares every field with the original, then deletes the draft and takes it back out of every list it was added to. The original provider is not changed. Same test as <code>wp uamswp-mcp diff-provider</code>.</p>
 
 			<?php if (is_array($result)) { ?>
-				<?php $ref_title = get_the_title((int) $result['reference']); ?>
+				<?php $ref_title = get_the_title(Value::int($result['reference'])); ?>
 				<div class="notice <?php echo $result['passed'] ? 'notice-success' : 'notice-error'; ?> inline" style="padding:8px 12px">
 					<p style="font-size:1.2em"><strong><?php echo $result['passed'] ? 'PASSED' : 'FAILED'; ?></strong>
-					for #<?php echo (int) $result['reference']; ?> <?php echo esc_html($ref_title); ?>
-					<span style="color:#666">(<?php echo esc_html($result['time']); ?>)</span></p>
+					for #<?php echo esc_html((string) Value::int($result['reference'])); ?> <?php echo esc_html($ref_title); ?>
+					<span style="color:#666">(<?php echo esc_html(Value::str($result['time'])); ?>)</span></p>
 					<?php if ($result['error']) { ?>
-						<p><?php echo esc_html($result['error']); ?></p>
+						<p><?php echo esc_html(Value::str($result['error'])); ?></p>
 					<?php } elseif ($result['passed']) { ?>
 						<p>No differences.</p>
 					<?php } else { ?>
-						<p><?php echo count($result['diffs']); ?> difference(s):</p>
+						<p><?php echo count(Value::expect_array($result['diffs'])); ?> difference(s):</p>
 					<?php } ?>
 				</div>
 				<?php if ($result['diffs']) { ?>
 					<table class="widefat striped" style="max-width:1100px">
 						<thead><tr><th>What</th><th>Original</th><th>Copy made by the plugin</th></tr></thead>
 						<tbody>
-						<?php foreach ($result['diffs'] as $d) { ?>
-							<tr><td><code><?php echo esc_html($d['what']); ?></code></td><td><?php echo esc_html($d['reference']); ?></td><td><?php echo esc_html($d['twin']); ?></td></tr>
+						<?php foreach (Value::expect_array($result['diffs']) as $d) { ?>
+							<?php $d = Value::row($d); ?>
+							<tr><td><code><?php echo esc_html(Value::str($d['what'])); ?></code></td><td><?php echo esc_html(Value::str($d['reference'])); ?></td><td><?php echo esc_html(Value::str($d['twin'])); ?></td></tr>
 						<?php } ?>
 						</tbody>
 					</table>
 				<?php } ?>
 				<?php if ($result['notes']) { ?>
 					<ul style="list-style:disc;margin-left:20px">
-						<?php foreach ($result['notes'] as $n) { ?>
-							<li><?php echo esc_html($n); ?></li>
+						<?php foreach (Value::expect_array($result['notes']) as $n) { ?>
+							<li><?php echo esc_html(Value::str($n)); ?></li>
 						<?php } ?>
 					</ul>
 				<?php } ?>

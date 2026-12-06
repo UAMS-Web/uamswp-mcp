@@ -19,10 +19,10 @@
  *
  * - The '' defaults of reference_other and reference in handle_write():
  *   absint() turns any non-numeric default into 0, as it does ''.
- * - The (int), (float) and (array) casts in run_compare() on the pending
+ * - The Value::int(), Value::float() and (array) conversions in run_compare() on the pending
  *   values: handle_write() stores them as an int, an int, an int, a float and
  *   an array, and the file is not strict_types, so the typed parameters they
- *   reach coerce the same values the casts would.
+ *   reach coerce the same values the conversions would.
  * - Both mutants of the redirect condition in finish(): the page calls
  *   finish() without an error only from run_compare(), which runs on the
  *   page load, never inside the admin_post action, so doing_action() is false
@@ -440,6 +440,22 @@ describe('render', function (): void {
             ->and($html)->toContain('<option value="41">#41 Smith, Ann (2026-08-01)</option>')
             ->and($html)->toContain('[submit:Run gate]')
             ->and(str_contains($html, 'notice'))->toBeFalse();
+    });
+
+    it('stops on stored notes that are not a list, rather than leaving them out', function (): void {
+        $state = gate_page_test_wp();
+        $state->transients['uamswp_mcp_gate_result_5'] = [['reference' => 41, 'twin' => 90, 'passed' => true, 'diffs' => [], 'notes' => 'not a list', 'time' => 't', 'error' => ''], 86400];
+        Functions\when('get_posts')->justReturn([]);
+        Functions\when('get_the_title')->justReturn('Smith, Ann');
+
+        $level = ob_get_level();
+        try {
+            expect(gate_page_test_render(...))->toThrow(TypeError::class, 'Expected an array, string given');
+        } finally {
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
     });
 
     it('shows a stored pass, error, or failure with its differences and notes', function (array $result, array $expected, array $absent): void {
