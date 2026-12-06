@@ -47,7 +47,7 @@ final class Content_Reader
             'edit_url' => get_edit_post_link($post, 'raw'),
             'excerpt' => self::text($post->post_excerpt, $full),
             'template' => get_page_template_slug($post) ?: 'default',
-            'featured_image' => self::image(get_post_thumbnail_id($post)),
+            'featured_image' => self::image((int) get_post_thumbnail_id($post)),
             'terms' => self::terms($post),
             'origin' => get_post_meta($post->ID, Audit_Log::META, true) ?: null,
         ];
@@ -114,9 +114,12 @@ final class Content_Reader
                 $rows = [];
                 foreach (is_array($raw) ? $raw : [] as $row) {
                     $r = [];
+                    $cells = Value::lookup($row);
                     foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                        if (isset($row[$sub['key']])) {
-                            $r[$sub['name']] = self::format_value($sub, $row[$sub['key']], $full);
+                        $sub = Value::expect_array($sub);
+                        $key = Value::key($sub['key']);
+                        if (isset($cells[$key])) {
+                            $r[Value::key($sub['name'])] = self::format_value($sub, $cells[$key], $full);
                         }
                     }
 
@@ -128,17 +131,19 @@ final class Content_Reader
             case 'clone':
                 $g = [];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    if (is_array($raw) && isset($raw[$sub['key']])) {
-                        $g[$sub['name']] = self::format_value($sub, $raw[$sub['key']], $full);
+                    $sub = Value::expect_array($sub);
+                    $key = Value::key($sub['key']);
+                    if (is_array($raw) && isset($raw[$key])) {
+                        $g[Value::key($sub['name'])] = self::format_value($sub, $raw[$key], $full);
                     }
                 }
 
                 return $g;
             case 'taxonomy':
-                $ids = array_filter(array_map(intval(...), (array) $raw));
+                $ids = array_filter(array_map(Value::int(...), (array) $raw));
                 $ts = [];
                 foreach ($ids as $id) {
-                    $t = get_term($id, $field['taxonomy']);
+                    $t = get_term($id, Value::scalar($field['taxonomy']));
                     if ($t && ! is_wp_error($t)) {
                         $ts[] = [
                             'id' => $t->term_id,
@@ -151,7 +156,7 @@ final class Content_Reader
                 return in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true) ? $ts : ($ts[0] ?? null);
             case 'post_object':
             case 'relationship':
-                $ids = array_filter(array_map(intval(...), (array) $raw));
+                $ids = array_filter(array_map(Value::int(...), (array) $raw));
                 $ps = [];
                 foreach ($ids as $id) {
                     $ps[] = [
@@ -167,14 +172,14 @@ final class Content_Reader
                 return $multi ? $ps : ($ps[0] ?? null);
             case 'image':
             case 'file':
-                return self::image((int) $raw);
+                return self::image(Value::int($raw));
             case 'gallery':
-                return array_map([self::class, 'image'], array_map(intval(...), (array) $raw));
+                return array_map([self::class, 'image'], array_map(Value::int(...), (array) $raw));
             case 'true_false':
                 return (bool) $raw;
             case 'wysiwyg':
             case 'textarea':
-                return self::text((string) $raw, $full);
+                return self::text(Value::str($raw), $full);
             case 'flexible_content':
                 return is_array($raw) ? [
                     'layouts' => count($raw),
@@ -197,7 +202,7 @@ final class Content_Reader
         return [
             'id' => $id,
             'url' => wp_get_attachment_url($id),
-            'alt' => (string) get_post_meta($id, '_wp_attachment_image_alt', true),
+            'alt' => Value::str(get_post_meta($id, '_wp_attachment_image_alt', true)),
         ];
     }
 
@@ -206,7 +211,9 @@ final class Content_Reader
      */
     public static function text(string $html, bool $full = false): array|string
     {
-        $t = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags($html)));
+        $plain = wp_strip_all_tags($html);
+        // If the pattern engine gives up, keep the text with its spacing rather than lose it.
+        $t = trim(preg_replace('/\s+/', ' ', $plain) ?? $plain);
         if (! $full && mb_strlen($t) > self::TRUNCATE) {
             return [
                 'text' => mb_substr($t, 0, self::TRUNCATE).'…',
@@ -229,6 +236,7 @@ final class Content_Reader
         $outline = [];
         $walk = static function (array $blocks, int $depth) use (&$walk, &$outline, $full): void {
             foreach ($blocks as $b) {
+                $b = Value::lookup($b);
                 if (empty($b['blockName'])) {
                     continue;
                 }
@@ -237,9 +245,12 @@ final class Content_Reader
                     'block' => $b['blockName'],
                     'depth' => $depth,
                 ];
-                if (str_starts_with($b['blockName'], 'acf/') && ! empty($b['attrs']['data'])) {
+                $is_acf = str_starts_with(Value::expect_string($b['blockName']), 'acf/');
+                $data = $is_acf ? (Value::lookup($b['attrs'] ?? null)['data'] ?? null) : null;
+                if (! empty($data)) {
                     $fields = [];
-                    foreach ($b['attrs']['data'] as $k => $v) {
+                    foreach (Value::each($data) as $k => $v) {
+                        $k = Value::expect_string($k);
                         if (str_starts_with($k, '_')) {
                             continue;
                         }
@@ -254,12 +265,12 @@ final class Content_Reader
 
                     $entry['fields'] = $full ? $fields : array_slice($fields, 0, 24, true);
                 } elseif (! empty($b['innerHTML'])) {
-                    $entry['text'] = self::text($b['innerHTML']);
+                    $entry['text'] = self::text(Value::expect_string($b['innerHTML']));
                 }
 
                 $outline[] = $entry;
                 if (! empty($b['innerBlocks'])) {
-                    $walk($b['innerBlocks'], $depth + 1);
+                    $walk(Value::expect_array($b['innerBlocks']), $depth + 1);
                 }
             }
         };

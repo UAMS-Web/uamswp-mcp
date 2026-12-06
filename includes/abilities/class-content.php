@@ -12,16 +12,20 @@ use UAMSWP\MCP\Services\Block_Compiler;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Media;
 use UAMSWP\MCP\Services\Reference_Resolver;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class Content
 {
     const MODULES_TEMPLATE = 'templates/modules.php';
 
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -96,9 +100,9 @@ final class Content
                     ]
                 ),
                 'required' => ['post_id'],
-                'permission' => static fn ($in) => ! empty($in['post_id']) ? current_user_can('edit_post', (int) $in['post_id']) : current_user_can('edit_pages'),
+                'permission' => static fn (array $in) => ! empty($in['post_id']) ? current_user_can('edit_post', Value::int($in['post_id'])) : current_user_can('edit_pages'),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write('page', (int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write('page', Value::int($in['post_id']), $in),
             ],
             'create-post' => [
                 'label' => 'Create post',
@@ -146,9 +150,9 @@ final class Content
                     ]
                 ),
                 'required' => ['post_id'],
-                'permission' => static fn ($in) => ! empty($in['post_id']) ? current_user_can('edit_post', (int) $in['post_id']) : current_user_can('edit_posts'),
+                'permission' => static fn (array $in) => ! empty($in['post_id']) ? current_user_can('edit_post', Value::int($in['post_id'])) : current_user_can('edit_posts'),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write('post', (int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write('post', Value::int($in['post_id']), $in),
             ],
             'media-from-url' => [
                 'label' => 'Sideload media from URL',
@@ -199,7 +203,7 @@ final class Content
                     ],
                 ],
                 'required' => ['post_id', 'status'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'execute' => [self::class, 'set_status'],
             ],
             'trash-content' => [
@@ -214,7 +218,7 @@ final class Content
                     ],
                 ],
                 'required' => ['post_id', 'confirm'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('delete_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('delete_post', Value::int($in['post_id'])),
                 'execute' => static function (array $in): WP_Error|array {
                     if (empty($in['confirm'])) {
                         return new WP_Error('uamswp_confirm', 'confirm: true is required to trash content.');
@@ -223,14 +227,14 @@ final class Content
                     if (! empty($in['dry_run'])) {
                         return [
                             'dry_run' => true,
-                            'would_trash' => (int) $in['post_id'],
+                            'would_trash' => Value::int($in['post_id']),
                         ];
                     }
 
-                    $r = wp_trash_post((int) $in['post_id']);
+                    $r = wp_trash_post(Value::int($in['post_id']));
 
                     return $r ? [
-                        'post_id' => (int) $in['post_id'],
+                        'post_id' => Value::int($in['post_id']),
                         'status' => 'trash',
                     ] : new WP_Error('uamswp_trash_failed', 'Could not trash the post.');
                 },
@@ -266,7 +270,7 @@ final class Content
                     'post_type' => $type,
                     'post_status' => 'any',
                     'meta_key' => '_uamswp_mcp_client_token', // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
-                    'meta_value' => sanitize_text_field($in['client_token']), // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
+                    'meta_value' => sanitize_text_field(Value::text($in['client_token'])), // phpcs:ignore WordPress.DB.SlowDBQuery -- one-off lookup by a unique key.
                     'fields' => 'ids',
                     'posts_per_page' => 1,
                 ]
@@ -278,19 +282,19 @@ final class Content
 
         $post = $extra_post;
         if (isset($in['title'])) {
-            $post['post_title'] = sanitize_text_field($in['title']);
+            $post['post_title'] = sanitize_text_field(Value::text($in['title']));
         }
 
         if (isset($in['slug'])) {
-            $post['post_name'] = sanitize_title($in['slug']);
+            $post['post_name'] = sanitize_title(Value::scalar($in['slug']));
         }
 
         if (isset($in['excerpt'])) {
-            $post['post_excerpt'] = sanitize_textarea_field($in['excerpt']);
+            $post['post_excerpt'] = sanitize_textarea_field(Value::text($in['excerpt']));
         }
 
         if (isset($in['menu_order'])) {
-            $post['menu_order'] = (int) $in['menu_order'];
+            $post['menu_order'] = Value::int($in['menu_order']);
         }
 
         if (isset($in['parent']) && $in['parent'] !== '') {
@@ -303,7 +307,7 @@ final class Content
         }
 
         if (isset($in['template']) && $type === 'page') {
-            $template = (string) $in['template'];
+            $template = Value::str($in['template']);
             if ($template === self::MODULES_TEMPLATE) {
                 return new WP_Error('uamswp_modules_page', 'The Modules template is not supported for new content.');
             }
@@ -327,7 +331,9 @@ final class Content
                 return $img;
             }
 
-            $post['meta_input']['_thumbnail_id'] = (int) $img;
+            $meta_input = Value::expect_array($post['meta_input'] ?? []);
+            $meta_input['_thumbnail_id'] = (int) $img;
+            $post['meta_input'] = $meta_input;
         }
 
         // Content.
@@ -335,7 +341,7 @@ final class Content
         if (isset($in['sections'])) {
             $template_for_compile = $post['page_template'] ?? ($existing ? get_page_template_slug($existing) : 'default');
             $compiler = new Block_Compiler($resolver);
-            $compiled = $compiler->compile((array) $in['sections'], $post_id ?: null, $type, $type === 'page' ? (string) $template_for_compile : null);
+            $compiled = $compiler->compile((array) $in['sections'], $post_id ?: null, $type, $type === 'page' ? Value::str($template_for_compile) : null);
             if (is_wp_error($compiled)) {
                 return $compiled;
             }
@@ -365,11 +371,11 @@ final class Content
             }
 
             if (isset($in['tags'])) {
-                $post['tags_input'] = array_map(sanitize_text_field(...), (array) $in['tags']);
+                $post['tags_input'] = array_map(static fn (mixed $tag): string => sanitize_text_field(Value::text($tag)), (array) $in['tags']);
             }
 
             if (! empty($in['external_link'])) {
-                $link = esc_url_raw($in['external_link']);
+                $link = esc_url_raw(Value::scalar($in['external_link']));
                 $after_save = static function (int $id) use ($link): void {
                     set_post_format($id, 'link');
                     update_post_meta($id, 'post_custom_link', $link);
@@ -377,7 +383,7 @@ final class Content
             }
         }
 
-        $token = ! empty($in['client_token']) ? sanitize_text_field($in['client_token']) : '';
+        $token = ! empty($in['client_token']) ? sanitize_text_field(Value::text($in['client_token'])) : '';
         $writer = new Acf_Writer($resolver);
         $result = $writer->write(
             [
@@ -419,8 +425,8 @@ final class Content
      */
     public static function set_status(array $in)
     {
-        $id = (int) $in['post_id'];
-        $status = (string) $in['status'];
+        $id = Value::int($in['post_id']);
+        $status = Value::str($in['status']);
         $post = get_post($id);
         if (! $post) {
             return new WP_Error('uamswp_no_post', "No post {$id}.");
@@ -434,8 +440,12 @@ final class Content
         }
 
         if (in_array($status, ['publish', 'private'], true)) {
-            if (! current_user_can($obj->cap->publish_posts)) {
-                return new WP_Error('uamswp_forbidden', "You cannot publish {$obj->labels->name}. Set status to pending for review instead.", ['status' => 403]);
+            if (! $obj) {
+                return new WP_Error('uamswp_no_type', "Post type {$post->post_type} is not registered.");
+            }
+
+            if (! current_user_can(Value::str($obj->cap->publish_posts))) {
+                return new WP_Error('uamswp_forbidden', 'You cannot publish '.Value::str($obj->labels->name).'. Set status to pending for review instead.', ['status' => 403]);
             }
 
             if (empty($in['confirm'])) {

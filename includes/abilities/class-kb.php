@@ -15,29 +15,33 @@ use UAMSWP\MCP\Services\Block_Compiler;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Plain_Search;
 use UAMSWP\MCP\Services\Reference_Resolver;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class Kb
 {
     public static function article_type(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt') : 'kb';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt')) : 'kb';
     }
 
     public static function topic_tax(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt_category') : 'kbtopic';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt_category')) : 'kbtopic';
     }
 
     public static function tag_tax(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt_tag') : 'kbtag';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt_tag')) : 'kbtag';
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -96,9 +100,9 @@ final class Kb
                 'description' => 'Partial update of a knowledge base article.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $common),
                 'required' => ['post_id'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write((int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write(Value::int($in['post_id']), $in),
             ],
             'search-kb' => [
                 'label' => 'Search KB',
@@ -224,14 +228,14 @@ final class Kb
             return $result;
         }
 
-        $id = (int) $result['post_id'];
+        $id = Value::int($result['post_id']);
 
         if ($topics !== null) {
             wp_set_object_terms($id, $topics, self::topic_tax());
         }
 
         if (isset($in['tags'])) {
-            wp_set_object_terms($id, array_map(sanitize_text_field(...), (array) $in['tags']), self::tag_tax());
+            wp_set_object_terms($id, array_map(static fn (mixed $tag): string => sanitize_text_field(Value::text($tag)), (array) $in['tags']), self::tag_tax());
         }
 
         if ($related !== null) {
@@ -239,7 +243,7 @@ final class Kb
         }
 
         if (isset($in['restrict_role'])) {
-            update_post_meta($id, '_mkb_restrict_role', sanitize_key($in['restrict_role']));
+            update_post_meta($id, '_mkb_restrict_role', sanitize_key(Value::text($in['restrict_role'])));
         }
 
         return Content_Reader::read($id);
@@ -253,8 +257,8 @@ final class Kb
     {
         $args = [
             'post_type' => self::article_type(),
-            'query' => (string) ($in['query'] ?? ''),
-            'limit' => (int) ($in['limit'] ?? 20),
+            'query' => Value::str($in['query'] ?? ''),
+            'limit' => Value::int($in['limit'] ?? 20),
         ];
         if (! empty($in['topic'])) {
             $r = (new Reference_Resolver)->term(self::topic_tax(), $in['topic']);
@@ -280,6 +284,10 @@ final class Kb
             $q = new \WP_Query(Plain_Search::args($kb));
             $out = [];
             foreach ($q->posts as $p) {
+                if (! $p instanceof \WP_Post) {
+                    continue;
+                }
+
                 $out[] = [
                     'post_id' => $p->ID,
                     'title' => $p->post_title,
@@ -303,9 +311,9 @@ final class Kb
     {
         $tax = self::topic_tax();
         $resolver = new Reference_Resolver;
-        $args = ['description' => sanitize_textarea_field((string) ($in['description'] ?? ''))];
+        $args = ['description' => sanitize_textarea_field(Value::str($in['description'] ?? ''))];
         if (! empty($in['slug'])) {
-            $args['slug'] = sanitize_title($in['slug']);
+            $args['slug'] = sanitize_title(Value::scalar($in['slug']));
         }
 
         if (! empty($in['parent'])) {
@@ -330,7 +338,7 @@ final class Kb
             ];
         }
 
-        $t = wp_insert_term(sanitize_text_field($in['name']), $tax, $args);
+        $t = wp_insert_term(sanitize_text_field(Value::text($in['name'])), $tax, $args);
         if (is_wp_error($t)) {
             return $t;
         }
@@ -339,11 +347,11 @@ final class Kb
         // MinervaKB per-topic settings (template-helper.php reads get_option('taxonomy_<tax>_<id>')).
         $opt = (array) get_option('taxonomy_'.$tax.'_'.$term_id, []);
         if (! empty($in['icon'])) {
-            $opt['topic_icon'] = sanitize_text_field($in['icon']);
+            $opt['topic_icon'] = sanitize_text_field(Value::text($in['icon']));
         }
 
         if (! empty($in['color'])) {
-            $opt['topic_color'] = sanitize_hex_color($in['color']) ?: '';
+            $opt['topic_color'] = sanitize_hex_color(Value::scalar($in['color'])) ?: '';
         }
 
         if (! empty($in['image'])) {
@@ -358,6 +366,9 @@ final class Kb
         }
 
         $term = get_term($term_id, $tax);
+        if (! $term instanceof \WP_Term) {
+            return is_wp_error($term) ? $term : new WP_Error('uamswp_no_term', "The new topic {$term_id} could not be read back.");
+        }
 
         return [
             'term_id' => $term_id,
@@ -382,7 +393,7 @@ final class Kb
             [
                 [
                     'type' => 'prose',
-                    'markdown' => (string) $in['answer'],
+                    'markdown' => Value::str($in['answer']),
                 ],
             ],
             null,
@@ -407,7 +418,7 @@ final class Kb
                 [
                     'post_type' => 'mkb_faq',
                     'post_status' => 'draft',
-                    'post_title' => sanitize_text_field($in['question']),
+                    'post_title' => sanitize_text_field(Value::text($in['question'])),
                     'post_content' => $content,
                 ]
             ),
@@ -437,7 +448,7 @@ final class Kb
             [
                 'post_type' => self::article_type(),
                 'post_status' => 'publish',
-                'posts_per_page' => min(500, (int) ($in['limit'] ?? 50)),
+                'posts_per_page' => min(500, Value::int($in['limit'] ?? 50)),
                 'orderby' => 'modified',
                 'order' => 'DESC',
                 'no_found_rows' => true,
@@ -445,12 +456,16 @@ final class Kb
         );
         $out = [];
         foreach ($q->posts as $p) {
+            if (! $p instanceof \WP_Post) {
+                continue;
+            }
+
             $out[] = [
                 'post_id' => $p->ID,
                 'title' => $p->post_title,
-                'views' => (int) get_post_meta($p->ID, '_mkb_views', true),
-                'likes' => (int) get_post_meta($p->ID, '_mkb_likes', true),
-                'dislikes' => (int) get_post_meta($p->ID, '_mkb_dislikes', true),
+                'views' => Value::int(get_post_meta($p->ID, '_mkb_views', true)),
+                'likes' => Value::int(get_post_meta($p->ID, '_mkb_likes', true)),
+                'dislikes' => Value::int(get_post_meta($p->ID, '_mkb_dislikes', true)),
                 'modified' => $p->post_modified_gmt,
                 'url' => get_permalink($p),
             ];

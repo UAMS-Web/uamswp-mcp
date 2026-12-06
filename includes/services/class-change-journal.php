@@ -32,6 +32,9 @@ final class Change_Journal
     /** @var int[] posts created during the call */
     private static array $created = [];
 
+    /** @var array<int, string[]> blog ID => custom_tables() */
+    private static array $table_names = [];
+
     /**
      * Meta keys left out of "changed since" checks: edit-screen locks, this plugin's own
      * AI-assisted marker (the audit log writes it just after the change), and caches other plugins
@@ -129,7 +132,7 @@ final class Change_Journal
      */
     public static function on_trash($trash, $post)
     {
-        self::touch($post instanceof \WP_Post ? $post->ID : (int) $post);
+        self::touch($post instanceof \WP_Post ? $post->ID : Value::int($post));
 
         return $trash;
     }
@@ -157,7 +160,7 @@ final class Change_Journal
     public static function on_insert($post_id, $post = null, $update = false): void
     {
         // Revisions are WordPress's own history of the change; undo leaves them.
-        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type($post_id), ['revision', 'customize_changeset'], true)) {
+        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type((int) $post_id), ['revision', 'customize_changeset'], true)) {
             self::$created[] = (int) $post_id;
         }
     }
@@ -185,33 +188,32 @@ final class Change_Journal
     /** @return string[] this site's custom tables that key rows by post_id */
     private static function custom_tables(): array
     {
-        global $wpdb;
-        static $cache = [];
+        $wpdb = Value::db();
         $blog = get_current_blog_id();
-        if (! isset($cache[$blog])) {
-            $cache[$blog] = [];
+        if (! isset(self::$table_names[$blog])) {
+            self::$table_names[$blog] = [];
             foreach (['uamswp_physicians', 'uamswp_locations'] as $t) {
                 $table = $wpdb->prefix.$t;
                 if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table))) { // phpcs:ignore WordPress.DB
-                    $cache[$blog][] = $table;
+                    self::$table_names[$blog][] = $table;
                 }
             }
         }
 
-        return $cache[$blog];
+        return self::$table_names[$blog];
     }
 
     /**
-     * @return array{post: array<mixed>|null, meta: array<mixed>, terms: array<mixed>, tables: array<mixed>}
+     * @return array{post: array<mixed>|null, meta: array<mixed>|null, terms: array<mixed>, tables: array<mixed>}
      */
     public static function snapshot(int $post_id): array
     {
-        global $wpdb;
-        $post = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$wpdb->posts} WHERE ID = %d", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
-        $meta = $wpdb->get_results($wpdb->prepare("SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d ORDER BY meta_id", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
+        $wpdb = Value::db();
+        $post = $wpdb->get_row(Value::prepare("SELECT * FROM {$wpdb->posts} WHERE ID = %d", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
+        $meta = $wpdb->get_results(Value::prepare("SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d ORDER BY meta_id", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
         $terms = [];
         if ($post) {
-            foreach (get_object_taxonomies($post['post_type']) as $tax) {
+            foreach (get_object_taxonomies(Value::str($post['post_type'])) as $tax) {
                 /** @var list<int|numeric-string>|\WP_Error $ids */
                 $ids = wp_get_object_terms(
                     $post_id,
@@ -227,7 +229,7 @@ final class Change_Journal
 
         $tables = [];
         foreach (self::custom_tables() as $table) {
-            $tables[$table] = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
+            $tables[$table] = $wpdb->get_row(Value::prepare("SELECT * FROM {$table} WHERE post_id = %d", $post_id), ARRAY_A); // phpcs:ignore WordPress.DB
         }
 
         return [
@@ -262,7 +264,7 @@ final class Change_Journal
     }
 
     /**
-     * @param  array<mixed>  $s
+     * @param  array{post: array<mixed>|null, meta: array<mixed>|null, terms: array<mixed>, tables: array<mixed>}  $s  A snapshot().
      * @param  string[]  $volatile  Meta keys left out.
      * @param  bool  $as_set  Leave out blank meta rows and sort the rest by key and value, so
      *                        neither their order nor a blank row counts.
@@ -273,18 +275,19 @@ final class Change_Journal
             unset($s['post']['post_modified'], $s['post']['post_modified_gmt']);
         }
 
+        $rows = array_map(Value::expect_array(...), Value::expect_array($s['meta']));
         $s['meta'] = array_values(
             array_filter(
-                $s['meta'],
+                $rows,
                 static fn (array $m): bool => ! in_array($m['meta_key'], $volatile, true)
             )
         );
         if ($as_set) {
-            $s['meta'] = array_values(array_filter($s['meta'], static fn (array $m): bool => (string) $m['meta_value'] !== ''));
+            $s['meta'] = array_values(array_filter($s['meta'], static fn (array $m): bool => Value::str($m['meta_value']) !== ''));
             usort(
                 $s['meta'],
                 // strcmp, not <=>: <=> compares numeric strings as numbers, which is not a total order on strings.
-                static fn (array $a, array $b): int => strcmp((string) $a['meta_key'], (string) $b['meta_key']) ?: strcmp((string) $a['meta_value'], (string) $b['meta_value'])
+                static fn (array $a, array $b): int => strcmp(Value::str($a['meta_key']), Value::str($b['meta_key'])) ?: strcmp(Value::str($a['meta_value']), Value::str($b['meta_value']))
             );
         }
 
@@ -298,17 +301,18 @@ final class Change_Journal
      */
     public static function restore(int $post_id, array $snap): void
     {
-        global $wpdb;
+        $wpdb = Value::db();
         if (empty($snap['post'])) {
             return;
         }
 
-        $row = $snap['post'];
+        $row = Value::expect_array($snap['post']);
         unset($row['ID']);
         $wpdb->update($wpdb->posts, $row, ['ID' => $post_id]); // phpcs:ignore WordPress.DB
 
         $wpdb->delete($wpdb->postmeta, ['post_id' => $post_id]); // phpcs:ignore WordPress.DB
         foreach ((array) $snap['meta'] as $m) {
+            $m = Value::row($m);
             $wpdb->insert( // phpcs:ignore WordPress.DB
                 $wpdb->postmeta,
                 [
@@ -321,7 +325,7 @@ final class Change_Journal
 
         foreach ((array) $snap['terms'] as $tax => $ids) {
             if (taxonomy_exists($tax)) {
-                wp_set_object_terms($post_id, array_map(intval(...), (array) $ids), $tax);
+                wp_set_object_terms($post_id, array_map(Value::int(...), (array) $ids), $tax);
             }
         }
 
@@ -347,8 +351,9 @@ final class Change_Journal
             relevanssi_index_doc($post_id, true, relevanssi_get_custom_fields(), true);
         }
 
-        if (function_exists('FWP') && isset(FWP()->indexer)) {
-            FWP()->indexer->index($post_id);
+        $facetwp = function_exists('FWP') ? FWP() : null;
+        if (is_object($facetwp) && isset($facetwp->indexer)) {
+            Value::call($facetwp->indexer, 'index', $post_id);
         }
     }
 }

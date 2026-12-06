@@ -105,6 +105,16 @@ final class AuditLogTest extends IntegrationTestCase {
 		$this->assertStringNotContainsString( '1234567890', $all );
 	}
 
+	public function test_input_that_cannot_be_encoded_still_gets_a_hash_of_its_own(): void {
+		// wp_json_encode() returns false for NAN and INF.
+		Audit_Log::record( 'uamswp/update-page', array( 'n' => NAN ), array(), 0.0 );
+		Audit_Log::record( 'uamswp/update-post', array( 'n' => INF ), array(), 0.0 );
+
+		$hashes = wp_list_pluck( $this->rows(), 'input_hash' );
+		$this->assertCount( 2, array_unique( $hashes ) );
+		$this->assertSame( array( sha1( serialize( array( 'n' => INF ) ) ), sha1( serialize( array( 'n' => NAN ) ) ) ), $hashes );
+	}
+
 	public function test_a_long_message_is_cut_at_2000_characters(): void {
 		Audit_Log::record( 'uamswp/update-page', array(), new WP_Error( 'x', str_repeat( 'é', 2001 ) ), 0.0 );
 

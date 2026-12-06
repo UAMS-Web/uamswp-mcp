@@ -46,8 +46,8 @@ final class Provider_Gate
         $raw = [];
         $by_key = [];
         foreach ($defs as $f) {
-            $raw[$f['key']] = get_field($f['key'], $ref, false);
-            $by_key[$f['key']] = $f;
+            $raw[Value::key($f['key'])] = get_field($f['key'], $ref, false);
+            $by_key[Value::key($f['key'])] = $f;
         }
 
         $this->raw = $raw;
@@ -63,8 +63,8 @@ final class Provider_Gate
             }
 
             // The admin form cannot save a taxonomy field whose taxonomy is not registered, so neither does the twin.
-            if ($f['type'] === 'taxonomy' && ! taxonomy_exists((string) $f['taxonomy'])) {
-                $skipped[] = $name.' (taxonomy '.$f['taxonomy'].' is not registered)';
+            if ($f['type'] === 'taxonomy' && ! taxonomy_exists(Value::str($f['taxonomy']))) {
+                $skipped[] = $name.' (taxonomy '.Value::str($f['taxonomy']).' is not registered)';
 
                 continue;
             }
@@ -74,7 +74,7 @@ final class Provider_Gate
             if (self::is_post_ref($f)) {
                 $kept = self::drop_missing($v);
                 if ($kept !== $v) {
-                    $skipped[] = $name.' link(s) to deleted post(s) '.implode(', ', array_diff(array_map(intval(...), (array) $v), array_map(intval(...), (array) $kept)));
+                    $skipped[] = $name.' link(s) to deleted post(s) '.implode(', ', array_diff(array_map(Value::int(...), (array) $v), array_map(Value::int(...), (array) $kept)));
                 }
 
                 $v = $kept;
@@ -108,6 +108,10 @@ final class Provider_Gate
     public function write_twin(int $ref, array $input)
     {
         $post = get_post($ref);
+        if (! $post) {
+            return new WP_Error('uamswp_no_post', "No provider {$ref}.");
+        }
+
         $row = [
             'post_title' => $post->post_title.self::TWIN_SUFFIX,
             'post_status' => 'draft',
@@ -132,7 +136,7 @@ final class Provider_Gate
             return $result;
         }
 
-        return (int) $result['post_id'];
+        return Value::int($result['post_id']);
     }
 
     /** Is this post a twin the gate wrote (a provider, never published, with the twin title)? */
@@ -156,26 +160,25 @@ final class Provider_Gate
      */
     public static function remove_twin(int $twin): WP_Error|array
     {
-        global $wpdb;
+        $wpdb = Value::db();
         if (! self::is_twin($twin)) {
             return new WP_Error('uamswp_gate', 'Post #'.$twin.' is not a gate twin; nothing removed.');
         }
 
         $lists = 0;
         // Post meta lists on other posts: ACF stores IDs as quoted strings ("123"), some code as integers.
-        $rows = $wpdb->get_results( // phpcs:ignore WordPress.DB
-            $wpdb->prepare(
-                "SELECT meta_id, post_id, meta_value FROM {$wpdb->postmeta} WHERE post_id <> %d AND ( meta_value LIKE %s OR meta_value LIKE %s )",
-                $twin,
-                '%'.$wpdb->esc_like('"'.$twin.'"').'%',
-                '%'.$wpdb->esc_like('i:'.$twin.';').'%'
-            )
+        $query = Value::prepare(
+            "SELECT meta_id, post_id, meta_value FROM {$wpdb->postmeta} WHERE post_id <> %d AND ( meta_value LIKE %s OR meta_value LIKE %s )",
+            $twin,
+            '%'.$wpdb->esc_like('"'.$twin.'"').'%',
+            '%'.$wpdb->esc_like('i:'.$twin.';').'%'
         );
-        foreach ($rows as $r) {
-            $new = self::without_id((string) $r->meta_value, $twin);
+        $rows = $wpdb->get_results($query); // phpcs:ignore WordPress.DB
+        foreach (Value::each($rows) as $r) {
+            $new = self::without_id(Value::str(Value::property($r, 'meta_value')), $twin);
             if ($new !== null) {
-                $wpdb->update($wpdb->postmeta, ['meta_value' => $new], ['meta_id' => (int) $r->meta_id]); // phpcs:ignore WordPress.DB
-                clean_post_cache((int) $r->post_id);
+                $wpdb->update($wpdb->postmeta, ['meta_value' => $new], ['meta_id' => Value::int(Value::property($r, 'meta_id'))]); // phpcs:ignore WordPress.DB
+                clean_post_cache(Value::int(Value::property($r, 'post_id')));
                 $lists++;
             }
         }
@@ -193,11 +196,12 @@ final class Provider_Gate
                     continue;
                 }
 
-                $cells = $wpdb->get_results($wpdb->prepare("SELECT post_id, `{$col}` AS v FROM {$table} WHERE post_id <> %d AND `{$col}` LIKE %s", $twin, '%'.$twin.'%')); // phpcs:ignore WordPress.DB
-                foreach ($cells as $c) {
-                    $new = self::without_id((string) $c->v, $twin);
+                $col = Value::str($col);
+                $cells = $wpdb->get_results(Value::prepare("SELECT post_id, `{$col}` AS v FROM {$table} WHERE post_id <> %d AND `{$col}` LIKE %s", $twin, '%'.$twin.'%')); // phpcs:ignore WordPress.DB
+                foreach (Value::each($cells) as $c) {
+                    $new = self::without_id(Value::str(Value::property($c, 'v')), $twin);
                     if ($new !== null) {
-                        $wpdb->update($table, [$col => $new], ['post_id' => (int) $c->post_id]); // phpcs:ignore WordPress.DB
+                        $wpdb->update($table, [$col => $new], ['post_id' => Value::int(Value::property($c, 'post_id'))]); // phpcs:ignore WordPress.DB
                         $lists++;
                     }
                 }
@@ -288,13 +292,22 @@ final class Provider_Gate
 
         // Post row.
         $tp = get_post($twin);
-        foreach (['post_excerpt', 'post_parent', 'menu_order'] as $col) {
-            if ((string) $post->$col !== (string) $tp->$col) {
-                $diffs[] = [
-                    'what' => 'post:'.$col,
-                    'reference' => $this->short($post->$col),
-                    'twin' => $this->short($tp->$col),
-                ];
+        if (! $post || ! $tp) {
+            // A post that is gone was not compared, so the gate must not pass.
+            $diffs[] = [
+                'what' => 'post',
+                'reference' => $post ? 'read' : 'MISSING',
+                'twin' => $tp ? 'read' : 'MISSING',
+            ];
+        } else {
+            foreach (['post_excerpt', 'post_parent', 'menu_order'] as $col) {
+                if ((string) $post->$col !== (string) $tp->$col) {
+                    $diffs[] = [
+                        'what' => 'post:'.$col,
+                        'reference' => $this->short($post->$col),
+                        'twin' => $this->short($tp->$col),
+                    ];
+                }
             }
         }
 
@@ -302,6 +315,17 @@ final class Provider_Gate
         foreach (get_object_taxonomies('provider') as $tax) {
             $a = wp_get_object_terms($ref, $tax, ['fields' => 'ids']);
             $b = wp_get_object_terms($twin, $tax, ['fields' => 'ids']);
+            if (is_wp_error($a) || is_wp_error($b)) {
+                // Terms that cannot be read were not compared, so the gate must not pass.
+                $diffs[] = [
+                    'what' => 'terms:'.$tax,
+                    'reference' => is_wp_error($a) ? 'UNREADABLE' : 'read',
+                    'twin' => is_wp_error($b) ? 'UNREADABLE' : 'read',
+                ];
+
+                continue;
+            }
+
             sort($a);
             sort($b);
             if ($a !== $b) {
@@ -316,14 +340,14 @@ final class Provider_Gate
         // Custom table row presence (ACF Custom Database Tables). Only while that plugin writes the
         // table: once it is turned off (values moved to post meta), the table stays for a while but
         // no save adds a row, so a new twin never has one.
-        global $wpdb;
+        $wpdb = Value::db();
         $table = $wpdb->prefix.'uamswp_physicians';
         $has_table = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)); // phpcs:ignore WordPress.DB
         if ($has_table && ! self::custom_tables_write()) {
             $notes[] = 'Not compared: the uamswp_physicians table. ACF Custom Database Tables is not active, so saves no longer write it.';
         } elseif ($has_table) {
-            $row_a = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d", $ref), ARRAY_A); // phpcs:ignore WordPress.DB
-            $row_b = $wpdb->get_row($wpdb->prepare("SELECT * FROM {$table} WHERE post_id = %d", $twin), ARRAY_A); // phpcs:ignore WordPress.DB
+            $row_a = $wpdb->get_row(Value::prepare("SELECT * FROM {$table} WHERE post_id = %d", $ref), ARRAY_A); // phpcs:ignore WordPress.DB
+            $row_b = $wpdb->get_row(Value::prepare("SELECT * FROM {$table} WHERE post_id = %d", $twin), ARRAY_A); // phpcs:ignore WordPress.DB
             if (! $row_b) {
                 $diffs[] = [
                     'what' => 'table:uamswp_physicians',
@@ -362,8 +386,8 @@ final class Provider_Gate
         // FacetWP index rows.
         $idx = $wpdb->prefix.'facetwp_index';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $idx))) { // phpcs:ignore WordPress.DB
-            $ca = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $ref)); // phpcs:ignore WordPress.DB
-            $cb = (int) $wpdb->get_var($wpdb->prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $twin)); // phpcs:ignore WordPress.DB
+            $ca = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $ref)); // phpcs:ignore WordPress.DB
+            $cb = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $twin)); // phpcs:ignore WordPress.DB
             if (get_post_status($twin) !== 'publish') {
                 $notes[] = 'FacetWP index not compared: the twin is a draft and FacetWP indexes published posts only (reference has '.$ca.' rows).';
             } elseif ($cb === 0 && $ca > 0) {
@@ -390,14 +414,14 @@ final class Provider_Gate
     public static function custom_tables_write(): bool
     {
         global $wp_filter;
-        $hook = $wp_filter['acf/pre_update_value'] ?? null;
+        $hook = Value::lookup($wp_filter)['acf/pre_update_value'] ?? null;
         if (! $hook instanceof \WP_Hook) {
             return false;
         }
 
         foreach ($hook->callbacks as $callbacks) {
-            foreach ($callbacks as $cb) {
-                $fn = $cb['function'];
+            foreach (Value::each($callbacks) as $cb) {
+                $fn = Value::row($cb)['function'];
                 if (is_array($fn) && is_object($fn[0]) && str_starts_with($fn[0]::class, 'ACFCustomDatabaseTables\\')) {
                     return true;
                 }
@@ -420,7 +444,7 @@ final class Provider_Gate
             return [];
         }
 
-        $file = trailingslashit((string) ACFCDT_JSON_DIR).'table_'.$table.'.json';
+        $file = trailingslashit(Value::str(ACFCDT_JSON_DIR)).'table_'.$table.'.json';
         $def = is_readable($file) ? json_decode((string) file_get_contents($file), true) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
         if (! is_array($def) || empty($def['columns'])) {
             return [];
@@ -429,7 +453,7 @@ final class Provider_Gate
         $names = [];
         foreach ((array) $def['columns'] as $c) {
             if (is_array($c) && ! empty($c['name'])) {
-                $names[] = (string) $c['name'];
+                $names[] = Value::str($c['name']);
             }
         }
 
@@ -450,7 +474,7 @@ final class Provider_Gate
             return is_array($j) ? $j : $v;
         }
 
-        return maybe_unserialize($v);
+        return Value::unserialized($v);
     }
 
     /**
@@ -503,11 +527,14 @@ final class Provider_Gate
                 $rows = [];
                 foreach ((array) $v as $row) {
                     $r = [];
+                    $cells = Value::lookup($row);
                     foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                        if (isset($row[$sub['key']]) && $this->usable_raw($sub, $row[$sub['key']]) && $this->sub_visible($sub, (array) $row, (array) $field['sub_fields'])) {
-                            $conv = $this->raw_to_names($sub, $row[$sub['key']]);
+                        $sub = Value::expect_array($sub);
+                        $key = Value::key($sub['key']);
+                        if (isset($cells[$key]) && $this->usable_raw($sub, $cells[$key]) && $this->sub_visible($sub, (array) $row, (array) $field['sub_fields'])) {
+                            $conv = $this->raw_to_names($sub, $cells[$key]);
                             if ($conv !== []) {
-                                $r[$sub['name']] = $conv;
+                                $r[Value::key($sub['name'])] = $conv;
                             }
                         }
                     }
@@ -520,10 +547,12 @@ final class Provider_Gate
             case 'clone':
                 $g = [];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    if (is_array($v) && isset($v[$sub['key']]) && $this->usable_raw($sub, $v[$sub['key']]) && $this->sub_visible($sub, $v, (array) $field['sub_fields'])) {
-                        $conv = $this->raw_to_names($sub, $v[$sub['key']]);
+                    $sub = Value::expect_array($sub);
+                    $key = Value::key($sub['key']);
+                    if (is_array($v) && isset($v[$key]) && $this->usable_raw($sub, $v[$key]) && $this->sub_visible($sub, $v, (array) $field['sub_fields'])) {
+                        $conv = $this->raw_to_names($sub, $v[$key]);
                         if ($conv !== []) {
-                            $g[$sub['name']] = $conv;
+                            $g[Value::key($sub['name'])] = $conv;
                         }
                     }
                 }
@@ -547,7 +576,8 @@ final class Provider_Gate
     {
         $by_key = $this->by_key;
         foreach ($sub_fields as $s) {
-            $by_key[$s['key']] = $s;
+            $s = Value::expect_array($s);
+            $by_key[Value::key($s['key'])] = $s;
         }
 
         return Acf_Writer::conditions_met($sub, array_merge($this->raw, $siblings), $by_key);
@@ -561,7 +591,7 @@ final class Provider_Gate
      */
     private function usable_raw(array $field, $v): bool
     {
-        if ($field['type'] === 'taxonomy' && ! taxonomy_exists((string) $field['taxonomy'])) {
+        if ($field['type'] === 'taxonomy' && ! taxonomy_exists(Value::str($field['taxonomy']))) {
             return false;
         }
 
@@ -597,7 +627,7 @@ final class Provider_Gate
             return '1';
         }
 
-        return trim((string) $v);
+        return trim(Value::str($v));
     }
 
     /**
@@ -605,7 +635,10 @@ final class Provider_Gate
      */
     private function short($v): string
     {
-        $s = is_array($v) ? wp_json_encode($v) : (string) $v;
+        $s = is_array($v) ? wp_json_encode($v) : Value::str($v);
+        if ($s === false) {
+            return 'UNENCODABLE';
+        }
 
         return mb_strlen($s) > 60 ? mb_substr($s, 0, 57).'...' : $s;
     }

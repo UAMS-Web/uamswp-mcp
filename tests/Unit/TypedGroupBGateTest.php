@@ -1,0 +1,82 @@
+<?php
+
+/**
+ * Narrowing in the provider gate: the $wpdb accessors it reads through, and a list query that
+ * fails.
+ *
+ * @see includes/services/class-provider-gate.php
+ * @see includes/services/class-value.php
+ */
+
+declare(strict_types=1);
+
+use Brain\Monkey\Functions;
+use UAMSWP\MCP\Services\Provider_Gate;
+use UAMSWP\MCP\Services\Value;
+
+/** A $wpdb whose queries fail: no rows, no table. */
+final class TypedGroupBDb
+{
+    public string $prefix = 'wp_';
+
+    public string $postmeta = 'wp_postmeta';
+
+    public function prepare(string $query, mixed ...$args): string
+    {
+        return $query.' /* '.implode(',', $args).' */';
+    }
+
+    public function esc_like(string $text): string
+    {
+        return $text;
+    }
+
+    public function get_results(string $query): mixed
+    {
+        return null;
+    }
+
+    public function get_var(string $query): mixed
+    {
+        return null;
+    }
+}
+
+beforeEach(function (): void {
+    $GLOBALS['wpdb'] = new TypedGroupBDb;
+});
+
+afterEach(function (): void {
+    unset($GLOBALS['wpdb']);
+});
+
+it('hands back $wpdb as it is, a stand-in included', function (): void {
+    expect(Value::db())->toBe($GLOBALS['wpdb']);
+});
+
+it('prepares a query through $wpdb', function (): void {
+    expect(Value::prepare('SELECT %d, %s', 4, 'a'))->toBe('SELECT %d, %s /* 4,a */');
+});
+
+it('warns and still deletes the twin when the list query fails', function (): void {
+    Functions\when('get_post')->justReturn((object) ['post_type' => 'provider', 'post_status' => 'draft', 'post_title' => 'Someone (MCP twin)']);
+    Functions\expect('wp_delete_post')->once()->with(41, true);
+
+    $warnings = [];
+    set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+        $warnings[] = [$level, $message];
+
+        return true;
+    });
+
+    try {
+        $removed = Provider_Gate::remove_twin(41);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($removed)->toBe(['lists' => 0, 'rows' => 0])
+        ->and($warnings)->toBe([[E_USER_WARNING, 'foreach() argument must be of type array|object, null given']]);
+});
+
+// cspell:ignore wpdb

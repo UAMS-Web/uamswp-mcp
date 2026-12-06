@@ -14,7 +14,7 @@
  * before any test, and every mutant is scored as killed. With the floor tests
  * skipped, the named-file run leaves their 6 mutants alive, as it should.
  * The one line no test reaches is the ABSPATH guard, which runs as the file
- * loads. One mutant survives as equivalent: the (string) cast on the
+ * loads. One mutant survives as equivalent: the Value::str() call on the
  * submitted shown_users in sanitize(). The page sends it as a string, and
  * this file is not strict_types, so explode() would convert any other scalar
  * the same way.
@@ -476,6 +476,16 @@ describe('render', function (): void {
             ->and($html)->toContain("<td><code>uamswp/search-content</code></td>\n\t\t\t\t\t\t<td></td>")
             ->and($html)->toContain('<td>5</td>')
             ->and($html)->toContain("<td>5</td>\n\t\t\t\t\t\t<td></td>");
+    });
+
+    it('shows a post with no edit link by number alone', function (): void {
+        settings_test_render_stubs();
+        settings_test_saved([]);
+        settings_test_audit_rows([['created_at' => 'x', 'user_id' => '1', 'ability' => 'a', 'post_id' => '41', 'outcome' => 'ok', 'duration_ms' => '1', 'message' => null]]);
+        Functions\when('get_edit_post_link')->justReturn(null);
+
+        expect(settings_test_render())->toContain('<td>#41</td>')
+            ->not->toContain('href=""');
     });
 });
 

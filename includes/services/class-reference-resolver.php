@@ -14,7 +14,7 @@ defined('ABSPATH') || exit;
 final class Reference_Resolver
 {
     /**
-     * @param  int|string  $ref  term ID, slug, or name.
+     * @param  mixed  $ref  term ID, slug, or name.
      */
     public function term(string $taxonomy, $ref): WP_Error|int
     {
@@ -28,14 +28,14 @@ final class Reference_Resolver
             return ($t && ! is_wp_error($t)) ? (int) $t->term_id : new WP_Error('uamswp_no_term', "No term {$ref} in {$taxonomy}.");
         }
 
-        $ref = trim((string) $ref);
+        $ref = trim(Value::str($ref));
         $t = get_term_by('slug', sanitize_title($ref), $taxonomy);
-        if ($t) {
+        if ($t instanceof \WP_Term) {
             return (int) $t->term_id;
         }
 
         $t = get_term_by('name', $ref, $taxonomy);
-        if ($t) {
+        if ($t instanceof \WP_Term) {
             return (int) $t->term_id;
         }
 
@@ -50,14 +50,14 @@ final class Reference_Resolver
         $cands = [];
         foreach ((array) $matches as $m) {
             $cands[] = [
-                'id' => $m->term_id,
-                'name' => $m->name,
-                'slug' => $m->slug,
+                'id' => Value::property($m, 'term_id'),
+                'name' => Value::property($m, 'name'),
+                'slug' => Value::property($m, 'slug'),
             ];
         }
 
         if (count($cands) === 1) {
-            return (int) $cands[0]['id'];
+            return Value::int($cands[0]['id']);
         }
 
         return new WP_Error(
@@ -69,7 +69,7 @@ final class Reference_Resolver
 
     /**
      * @param  string[]  $post_types  allowed types (empty = any).
-     * @param  int|string  $ref  ID, slug, or title.
+     * @param  mixed  $ref  ID, slug, or title.
      */
     public function post(array $post_types, $ref): WP_Error|int
     {
@@ -83,7 +83,7 @@ final class Reference_Resolver
             return (int) $p->ID;
         }
 
-        $ref = trim((string) $ref);
+        $ref = trim(Value::str($ref));
         $args = Plain_Search::args(
             [
                 'post_type' => $post_types ?: 'any',
@@ -167,8 +167,9 @@ final class Reference_Resolver
             return get_userdata((int) $ref) ? (int) $ref : new WP_Error('uamswp_no_user', "No user {$ref}.");
         }
 
-        $u = get_user_by('login', (string) $ref) ?: get_user_by('email', (string) $ref);
+        $login = Value::str($ref);
+        $u = get_user_by('login', $login) ?: get_user_by('email', $login);
 
-        return $u ? (int) $u->ID : new WP_Error('uamswp_no_user', "No user \"{$ref}\".");
+        return $u ? (int) $u->ID : new WP_Error('uamswp_no_user', "No user \"{$login}\".");
     }
 }

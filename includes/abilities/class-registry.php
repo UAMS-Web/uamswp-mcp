@@ -13,21 +13,27 @@ use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Change_Journal;
 use UAMSWP\MCP\Services\Rate_Limiter;
 use UAMSWP\MCP\Services\Review_Queue;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * One ability as a category class defines it.
+ *
+ * @phpstan-type AbilityDefinition array{label: string, description: string, execute: callable, permission?: callable, input?: array<string, mixed>, required?: list<string>, output?: array<string, mixed>, readonly?: bool, destructive?: bool, idempotent?: bool}
+ */
 final class Registry
 {
     const NS = 'uamswp';
 
     /**
-     * @var array<string,array<mixed>> name => definition, filled during register_abilities().
+     * @var array<string,AbilityDefinition> name => definition, filled during register_abilities().
      */
     private static array $definitions = [];
 
     /**
-     * @return array<mixed>
+     * @return array<string, array{label: string, description: string}>
      */
     public static function categories(): array
     {
@@ -87,7 +93,7 @@ final class Registry
         }
 
         if (! empty($enabled)) {
-            return array_values(array_intersect($active, $enabled));
+            return array_values(array_intersect($active, Value::strings(Value::expect_array($enabled))));
         }
 
         return $active;
@@ -142,19 +148,19 @@ final class Registry
      */
     private static function record_refusal(array $input): string
     {
-        $id = (int) ($input['post_id'] ?? 0);
+        $id = Value::int($input['post_id'] ?? 0);
         $post = $id > 0 ? get_post($id) : null;
         if (! $post || ! current_user_can('read_post', $id)) {
             return 'Your account does not have the permission this tool needs for this request.';
         }
 
         $type = get_post_type_object($post->post_type);
-        $one = $type ? strtolower((string) $type->labels->singular_name) : $post->post_type;
+        $one = $type ? strtolower(Value::str($type->labels->singular_name)) : $post->post_type;
         $reason = 'Your account may not change this '.$one.' (#'.$id.').';
         // An editor limited to their own records (Find-a-Doc's doc_editor) is told what they may change.
-        if ($type && current_user_can($type->cap->edit_posts) && ! current_user_can($type->cap->edit_others_posts)) {
-            $many = strtolower((string) $type->labels->name);
-            $groups = function_exists('uamswp_fad_editor_group_post_types') && isset(uamswp_fad_editor_group_post_types()[$post->post_type]);
+        if ($type && current_user_can(Value::str($type->cap->edit_posts)) && ! current_user_can(Value::str($type->cap->edit_others_posts))) {
+            $many = strtolower(Value::str($type->labels->name));
+            $groups = function_exists('uamswp_fad_editor_group_post_types') && isset(Value::lookup(uamswp_fad_editor_group_post_types())[$post->post_type]);
             $reason .= ' It can change only '.$many.' it is the author of'.($groups ? ', or that are in one of its editor groups.' : '.');
         }
 
@@ -164,7 +170,7 @@ final class Registry
     /**
      * Full ability names registered on this request, for the MCP server tool list.
      *
-     * @return array<mixed>
+     * @return list<string>
      */
     public static function registered_names(): array
     {
@@ -178,7 +184,7 @@ final class Registry
      * output (JSON schema), permission (callable), execute (callable), readonly (bool),
      * destructive (bool), idempotent (bool), write (bool, counts against the write limit).
      *
-     * @param  array<mixed>  $def
+     * @param  AbilityDefinition  $def
      */
     private static function register(string $short_name, string $category, array $def): void
     {

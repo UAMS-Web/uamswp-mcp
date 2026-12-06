@@ -9,6 +9,7 @@ declare(strict_types=1);
 namespace UAMSWP\MCP\Admin;
 
 use UAMSWP\MCP\Services\Review_Queue;
+use UAMSWP\MCP\Services\Value;
 
 defined('ABSPATH') || exit;
 
@@ -61,8 +62,8 @@ final class Review_Page
             wp_die('Only site administrators can review AI changes.', 403);
         }
 
-        $id = absint(wp_unslash($_POST['change_id'] ?? 0));
-        $op = sanitize_key(wp_unslash($_POST['op'] ?? ''));
+        $id = absint(Value::int(wp_unslash($_POST['change_id'] ?? 0))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Value::int() and absint() leave only a number.
+        $op = sanitize_key(Value::text(wp_unslash($_POST['op'] ?? ''))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_key() is applied.
         check_admin_referer(self::ACTION.'_'.$op.'_'.$id);
         switch ($op) {
             case 'approve':
@@ -70,7 +71,7 @@ final class Review_Page
                 $msg = is_wp_error($r) ? 'Change #'.$id.' could not be applied: '.$r->get_error_message() : 'Change #'.$id.' approved and applied.';
                 break;
             case 'reject':
-                $msg = Review_Queue::reject($id, sanitize_text_field(wp_unslash($_POST['note'] ?? ''))) ? 'Change #'.$id.' rejected; nothing was changed.' : 'Change #'.$id.' is not waiting for review.';
+                $msg = Review_Queue::reject($id, sanitize_text_field(Value::text(wp_unslash($_POST['note'] ?? '')))) ? 'Change #'.$id.' rejected; nothing was changed.' : 'Change #'.$id.' is not waiting for review.'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_text_field() is applied.
                 break;
             case 'undo':
             case 'undo_anyway':
@@ -118,14 +119,11 @@ final class Review_Page
             .'<button type="submit" class="'.esc_attr($css).'">'.esc_html($label).'</button></form> ';
     }
 
-    /**
-     * @param  int|string  $user_id
-     */
-    private static function who($user_id): string
+    private static function who(int $user_id): string
     {
-        $u = get_userdata((int) $user_id);
+        $u = get_userdata($user_id);
 
-        return $u ? $u->display_name : 'user #'.(int) $user_id;
+        return $u ? $u->display_name : 'user #'.$user_id;
     }
 
     private static function posts(string $ids): string
@@ -148,8 +146,8 @@ final class Review_Page
      */
     private static function proposal(array $row): string
     {
-        $in = (array) json_decode((string) $row['input'], true);
-        $post_id = (int) ($in['post_id'] ?? 0);
+        $in = (array) json_decode(Value::str($row['input']), true);
+        $post_id = Value::int($in['post_id'] ?? 0);
         $lines = [];
         foreach ($in as $k => $v) {
             if (in_array($k, ['post_id', 'fields', 'dry_run', 'client_token'], true)) {
@@ -191,7 +189,7 @@ final class Review_Page
         delete_transient('uamswp_mcp_change_msg_'.get_current_user_id());
         echo '<div class="wrap"><h1>AI Changes</h1>';
         if ($msg) {
-            echo '<div class="notice notice-info inline"><p>'.esc_html($msg).'</p></div>';
+            echo '<div class="notice notice-info inline"><p>'.esc_html(Value::str($msg)).'</p></div>';
         }
 
         echo '<p>Changes made through the AI tools (MCP). Edits to live content wait here until an administrator approves them. New drafts and edits to drafts are applied right away. Applied changes can be undone, except where the list below says why not.</p>';
@@ -203,8 +201,8 @@ final class Review_Page
         } else {
             echo '<table class="widefat striped"><thead><tr><th>#</th><th>Asked by</th><th>When (UTC)</th><th>Tool</th><th>Live records</th><th>Change</th><th></th></tr></thead><tbody>';
             foreach ($held as $r) {
-                echo '<tr><td>'.(int) $r['id'].'</td><td>'.esc_html(self::who($r['user_id'])).'</td><td>'.esc_html($r['created_at']).'</td><td><code>'.esc_html($r['ability']).'</code></td><td>'.self::posts((string) $r['target_ids']).'</td><td>'.self::proposal($r).'</td><td style="white-space:nowrap">' // phpcs:ignore WordPress.Security.EscapeOutput
-                    .self::button((int) $r['id'], 'approve', 'Approve', 'button button-primary').self::button((int) $r['id'], 'reject', 'Reject').'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                echo '<tr><td>'.Value::int($r['id']).'</td><td>'.esc_html(self::who(Value::int($r['user_id']))).'</td><td>'.esc_html(Value::str($r['created_at'])).'</td><td><code>'.esc_html(Value::str($r['ability'])).'</code></td><td>'.self::posts(Value::str($r['target_ids'])).'</td><td>'.self::proposal($r).'</td><td style="white-space:nowrap">' // phpcs:ignore WordPress.Security.EscapeOutput
+                    .self::button(Value::int($r['id']), 'approve', 'Approve', 'button button-primary').self::button(Value::int($r['id']), 'reject', 'Reject').'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
             }
 
             echo '</tbody></table>';
@@ -217,8 +215,8 @@ final class Review_Page
         } else {
             echo '<table class="widefat striped"><thead><tr><th>#</th><th>By</th><th>When (UTC)</th><th>Tool</th><th>Records touched</th><th>Approved by</th><th></th></tr></thead><tbody>';
             foreach ($applied as $r) {
-                echo '<tr><td>'.(int) $r['id'].'</td><td>'.esc_html(self::who($r['user_id'])).'</td><td>'.esc_html($r['created_at']).'</td><td><code>'.esc_html($r['ability']).'</code></td><td>'.self::posts((string) $r['target_ids']).'</td><td>'.($r['reviewed_by'] ? esc_html(self::who($r['reviewed_by'])) : '(draft, no review needed)').'</td><td style="white-space:nowrap">' // phpcs:ignore WordPress.Security.EscapeOutput
-                    .self::undo_cell((int) $r['id']).self::failure_note((string) $r['message']).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                echo '<tr><td>'.Value::int($r['id']).'</td><td>'.esc_html(self::who(Value::int($r['user_id']))).'</td><td>'.esc_html(Value::str($r['created_at'])).'</td><td><code>'.esc_html(Value::str($r['ability'])).'</code></td><td>'.self::posts(Value::str($r['target_ids'])).'</td><td>'.($r['reviewed_by'] ? esc_html(self::who(Value::int($r['reviewed_by']))) : '(draft, no review needed)').'</td><td style="white-space:nowrap">' // phpcs:ignore WordPress.Security.EscapeOutput
+                    .self::undo_cell(Value::int($r['id'])).self::failure_note(Value::str($r['message'])).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
             }
 
             echo '</tbody></table>';
@@ -231,7 +229,7 @@ final class Review_Page
         } else {
             echo '<table class="widefat striped"><thead><tr><th>#</th><th>Status</th><th>By</th><th>Tool</th><th>Records</th><th>Note</th></tr></thead><tbody>';
             foreach ($closed as $r) {
-                echo '<tr><td>'.(int) $r['id'].'</td><td>'.esc_html($r['status']).'</td><td>'.esc_html(self::who($r['user_id'])).'</td><td><code>'.esc_html($r['ability']).'</code></td><td>'.self::posts((string) $r['target_ids']).'</td><td>'.esc_html((string) $r['message']).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
+                echo '<tr><td>'.Value::int($r['id']).'</td><td>'.esc_html(Value::str($r['status'])).'</td><td>'.esc_html(self::who(Value::int($r['user_id']))).'</td><td><code>'.esc_html(Value::str($r['ability'])).'</code></td><td>'.self::posts(Value::str($r['target_ids'])).'</td><td>'.esc_html(Value::str($r['message'])).'</td></tr>'; // phpcs:ignore WordPress.Security.EscapeOutput
             }
 
             echo '</tbody></table>';

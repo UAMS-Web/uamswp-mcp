@@ -8,6 +8,7 @@ namespace UAMSWP\MCP\Admin;
 use UAMSWP\MCP\Abilities\Registry;
 use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Audit_Log;
+use UAMSWP\MCP\Services\Value;
 
 defined('ABSPATH') || exit;
 
@@ -60,14 +61,14 @@ final class Settings
         // or past the first 500) had no checkbox to submit, so keep them: a save changes only the
         // users it showed (#68). Without that list, as from code or WP-CLI, the given list is final.
         if (isset($in['shown_users'])) {
-            $kept = array_diff(self::user_ids(Plugin::settings()['allowed_users']), self::user_ids(explode(',', (string) $in['shown_users'])));
+            $kept = array_diff(self::user_ids(Plugin::settings()['allowed_users']), self::user_ids(explode(',', Value::str($in['shown_users']))));
             $out['allowed_users'] = array_values(array_unique(array_merge($out['allowed_users'], $kept)));
         }
 
-        $out['enabled_categories'] = array_values(array_intersect(array_keys(Registry::categories()), (array) ($in['enabled_categories'] ?? [])));
-        $out['rate_limit_reads'] = max(0, (int) ($in['rate_limit_reads'] ?? 120));
-        $out['rate_limit_writes'] = max(0, (int) ($in['rate_limit_writes'] ?? 20));
-        $out['audit_retention'] = max(7, (int) ($in['audit_retention'] ?? 180));
+        $out['enabled_categories'] = array_values(array_intersect(array_keys(Registry::categories()), Value::strings((array) ($in['enabled_categories'] ?? []))));
+        $out['rate_limit_reads'] = max(0, Value::int($in['rate_limit_reads'] ?? 120));
+        $out['rate_limit_writes'] = max(0, Value::int($in['rate_limit_writes'] ?? 20));
+        $out['audit_retention'] = max(7, Value::int($in['audit_retention'] ?? 180));
         $out['brandorg_editable'] = ! empty($in['brandorg_editable']);
 
         return $out;
@@ -79,7 +80,22 @@ final class Settings
      */
     private static function user_ids($ids): array
     {
-        return array_values(array_filter(array_map(intval(...), (array) $ids)));
+        return array_values(array_filter(array_map(Value::int(...), (array) $ids)));
+    }
+
+    /**
+     * The audit table's Post cell. A deleted post, or one this user cannot edit, has no edit URL,
+     * so it shows the number alone.
+     */
+    private static function post_cell(int $post_id): string
+    {
+        if (! $post_id) {
+            return '';
+        }
+
+        $edit = get_edit_post_link($post_id);
+
+        return $edit ? '<a href="'.esc_url($edit).'">#'.$post_id.'</a>' : '#'.$post_id;
     }
 
     /**
@@ -87,22 +103,25 @@ final class Settings
      * who can edit posts or, where Find-a-Doc is active, providers (a doc_editor can only edit
      * providers; #68).
      *
-     * @return object[]
+     * @return array<object> WP_User objects: ID, display_name, user_login and roles are read.
      */
     private static function eligible_users(): array
     {
         $caps = ['edit_posts'];
         $provider = get_post_type_object('provider');
         if ($provider) {
-            $caps[] = $provider->cap->edit_posts;
+            $caps[] = Value::str($provider->cap->edit_posts);
         }
 
-        return get_users(
-            [
-                'capability__in' => array_unique($caps),
-                'orderby' => 'display_name',
-                'number' => 500,
-            ]
+        return array_map(
+            Value::expect_object(...),
+            get_users(
+                [
+                    'capability__in' => array_unique($caps),
+                    'orderby' => 'display_name',
+                    'number' => 500,
+                ]
+            )
         );
     }
 
@@ -113,7 +132,7 @@ final class Settings
         }
         $s = Plugin::settings();
         $users = self::eligible_users();
-        $shown = array_map(static fn (object $u): int => (int) $u->ID, $users);
+        $shown = array_map(static fn (object $u): int => Value::int(Value::property($u, 'ID')), $users);
         $unlisted = array_diff(self::user_ids($s['allowed_users']), $shown);
         $live = Registry::active_categories();
         ?>
@@ -127,7 +146,7 @@ final class Settings
 						<th scope="row">Allowed users</th>
 						<td>
 							<?php foreach ($users as $u) { ?>
-								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[allowed_users][]" value="<?php echo (int) $u->ID; ?>" <?php checked(in_array($u->ID, $s['allowed_users'], true)); ?>> <?php echo esc_html($u->display_name.' ('.$u->user_login.', '.implode(', ', $u->roles).')'); ?></label>
+								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[allowed_users][]" value="<?php echo esc_attr((string) Value::int(Value::property($u, 'ID'))); ?>" <?php checked(in_array(Value::property($u, 'ID'), Value::expect_array($s['allowed_users']), true)); ?>> <?php echo esc_html(Value::str(Value::property($u, 'display_name')).' ('.Value::str(Value::property($u, 'user_login')).', '.implode(', ', Value::strings(Value::expect_array(Value::property($u, 'roles')))).')'); ?></label>
 							<?php } ?>
 							<input type="hidden" name="<?php echo esc_attr(Plugin::OPTION); ?>[shown_users]" value="<?php echo esc_attr(implode(',', $shown)); ?>">
 							<p class="description">Lists everyone who can edit posts or providers.</p>
@@ -140,7 +159,7 @@ final class Settings
 						<th scope="row">Enabled categories</th>
 						<td>
 							<?php foreach (Registry::categories() as $slug => $cat) { ?>
-								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[enabled_categories][]" value="<?php echo esc_attr($slug); ?>" <?php checked(empty($s['enabled_categories']) || in_array($slug, $s['enabled_categories'], true)); ?>> <?php echo esc_html($cat['label']); ?> <?php echo in_array($slug, $live, true) ? '<span style="color:#2e7d32">(live)</span>' : '<span style="color:#888">(integration not detected)</span>'; ?></label>
+								<label style="display:block"><input type="checkbox" name="<?php echo esc_attr(Plugin::OPTION); ?>[enabled_categories][]" value="<?php echo esc_attr($slug); ?>" <?php checked(empty($s['enabled_categories']) || in_array($slug, Value::expect_array($s['enabled_categories']), true)); ?>> <?php echo esc_html($cat['label']); ?> <?php echo in_array($slug, $live, true) ? '<span style="color:#2e7d32">(live)</span>' : '<span style="color:#888">(integration not detected)</span>'; ?></label>
 							<?php } ?>
 							<p class="description">Leave all checked to enable every detected integration.</p>
 						</td>
@@ -148,13 +167,13 @@ final class Settings
 					<tr>
 						<th scope="row">Rate limits per user per minute</th>
 						<td>
-							Reads <input type="number" min="0" name="<?php echo esc_attr(Plugin::OPTION); ?>[rate_limit_reads]" value="<?php echo (int) $s['rate_limit_reads']; ?>">
-							Writes <input type="number" min="0" name="<?php echo esc_attr(Plugin::OPTION); ?>[rate_limit_writes]" value="<?php echo (int) $s['rate_limit_writes']; ?>">
+							Reads <input type="number" min="0" name="<?php echo esc_attr(Plugin::OPTION); ?>[rate_limit_reads]" value="<?php echo esc_attr((string) Value::int($s['rate_limit_reads'])); ?>">
+							Writes <input type="number" min="0" name="<?php echo esc_attr(Plugin::OPTION); ?>[rate_limit_writes]" value="<?php echo esc_attr((string) Value::int($s['rate_limit_writes'])); ?>">
 						</td>
 					</tr>
 					<tr>
 						<th scope="row">Audit retention (days)</th>
-						<td><input type="number" min="7" name="<?php echo esc_attr(Plugin::OPTION); ?>[audit_retention]" value="<?php echo (int) $s['audit_retention']; ?>"></td>
+						<td><input type="number" min="7" name="<?php echo esc_attr(Plugin::OPTION); ?>[audit_retention]" value="<?php echo esc_attr((string) Value::int($s['audit_retention'])); ?>"></td>
 					</tr>
 					<?php if (post_type_exists('provider')) { ?>
 					<tr>
@@ -173,14 +192,15 @@ final class Settings
 				<thead><tr><th>When (UTC)</th><th>User</th><th>Ability</th><th>Post</th><th>Outcome</th><th>ms</th><th>Message</th></tr></thead>
 				<tbody>
 				<?php foreach (Audit_Log::recent(50) as $row) { ?>
+					<?php $row = Value::row($row); ?>
 					<tr>
-						<td><?php echo esc_html($row['created_at']); ?></td>
-						<td><?php echo esc_html(get_the_author_meta('user_login', (int) $row['user_id'])); ?></td>
-						<td><code><?php echo esc_html($row['ability']); ?></code></td>
-						<td><?php echo $row['post_id'] ? '<a href="'.esc_url(get_edit_post_link((int) $row['post_id'])).'">#'.(int) $row['post_id'].'</a>' : ''; ?></td>
-						<td><?php echo esc_html($row['outcome']); ?></td>
-						<td><?php echo (int) $row['duration_ms']; ?></td>
-						<td><?php echo esc_html(mb_substr((string) $row['message'], 0, 120)); ?></td>
+						<td><?php echo esc_html(Value::str($row['created_at'])); ?></td>
+						<td><?php echo esc_html(get_the_author_meta('user_login', Value::int($row['user_id']))); ?></td>
+						<td><code><?php echo esc_html(Value::str($row['ability'])); ?></code></td>
+						<td><?php echo self::post_cell(Value::int($row['post_id'])); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in post_cell().?></td>
+						<td><?php echo esc_html(Value::str($row['outcome'])); ?></td>
+						<td><?php echo esc_html((string) Value::int($row['duration_ms'])); ?></td>
+						<td><?php echo esc_html(mb_substr(Value::str($row['message']), 0, 120)); ?></td>
 					</tr>
 				<?php } ?>
 				</tbody>
@@ -230,9 +250,9 @@ final class Settings
         if (! $raw) {
             return;
         }
-        $o = json_decode($raw, true);
+        $o = json_decode(Value::scalar($raw), true);
         if (is_array($o)) {
-            echo '<span title="'.esc_attr(($o['ability'] ?? '').' by user '.($o['user'] ?? '')).'" style="color:#9d2235;font-weight:600">AI-assisted</span><br><small>'.esc_html(human_time_diff((int) ($o['time'] ?? time()))).' ago</small>';
+            echo '<span title="'.esc_attr(Value::str($o['ability'] ?? '').' by user '.Value::str($o['user'] ?? '')).'" style="color:#9d2235;font-weight:600">AI-assisted</span><br><small>'.esc_html(human_time_diff(Value::int($o['time'] ?? time()))).' ago</small>';
         }
     }
 }

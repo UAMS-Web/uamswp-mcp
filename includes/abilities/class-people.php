@@ -16,10 +16,14 @@ namespace UAMSWP\MCP\Abilities;
 use UAMSWP\MCP\Services\Block_Compiler;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Reference_Resolver;
+use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
 defined('ABSPATH') || exit;
 
+/**
+ * @phpstan-import-type AbilityDefinition from Registry
+ */
 final class People
 {
     const TYPE = 'uamspeople';
@@ -28,21 +32,23 @@ final class People
     const TEMPLATE_META = '_uamspeople_page_template';
 
     /**
-     * @return array<string,array<mixed>> field name (without _ps) => {key,label,type}
+     * @return array<array{key: string, label: string, type: string}> field name (without _ps) => {key,label,type}
      */
     public static function fields(): array
     {
         $out = [];
         foreach ((array) apply_filters('uamspeople_custom_fields', []) as $slug => $f) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- People Showcase's own hook.
-            $key = (string) ($f['key'] ?? '');
+            // A filter may hand back an ArrayAccess entry, which reads as it stands.
+            $f = $f instanceof \ArrayAccess ? $f : Value::lookup($f);
+            $key = Value::str($f['key'] ?? '');
             if (! $key) {
                 continue;
             }
 
             $out[$slug] = [
                 'key' => $key,
-                'label' => (string) ($f['label'] ?? $slug),
-                'type' => (string) ($f['type'] ?? 'text'),
+                'label' => Value::str($f['label'] ?? $slug),
+                'type' => Value::str($f['type'] ?? 'text'),
             ];
         }
 
@@ -50,12 +56,12 @@ final class People
     }
 
     /**
-     * @return array<string,array<mixed>> taxonomy => slot with at least a 'label'.
+     * @return array<mixed> taxonomy => slot, an array with at least a 'label'.
      */
     public static function taxonomies(): array
     {
         if (function_exists('uamspeople_taxonomy_slots')) {
-            return uamspeople_taxonomy_slots();
+            return Value::expect_array(uamspeople_taxonomy_slots());
         }
 
         // People Showcase 2.2.6.4, the released version on the sites, has no slot table
@@ -75,7 +81,7 @@ final class People
     }
 
     /**
-     * @return array<mixed>
+     * @return array<string, AbilityDefinition>
      */
     public static function definitions(): array
     {
@@ -96,7 +102,7 @@ final class People
             $group_props[$tax] = [
                 'type' => 'array',
                 'items' => ['type' => ['string', 'integer']],
-                'description' => $slot['label'].' terms (names, slugs, or IDs)',
+                'description' => Value::str(Value::row($slot)['label']).' terms (names, slugs, or IDs)',
             ];
         }
 
@@ -143,9 +149,9 @@ final class People
                 'description' => 'Partial update of a People Showcase entry.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $common),
                 'required' => ['post_id'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write((int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write(Value::int($in['post_id']), $in),
             ],
             'search-people' => [
                 'label' => 'Search people',
@@ -164,17 +170,22 @@ final class People
                 'label' => 'List people groups',
                 'description' => 'The People Showcase taxonomies enabled on this site (names vary per site) and their terms.',
                 'readonly' => true,
-                'execute' => static function (): array {
+                'execute' => static function (): WP_Error|array {
                     $out = [];
                     foreach (self::taxonomies() as $tax => $slot) {
+                        $list = Discovery::list_terms(
+                            [
+                                'taxonomy' => $tax,
+                                'limit' => 500,
+                            ]
+                        );
+                        if (is_wp_error($list)) {
+                            return $list;
+                        }
+
                         $out[$tax] = [
-                            'label' => $slot['label'],
-                            'terms' => Discovery::list_terms(
-                                [
-                                    'taxonomy' => $tax,
-                                    'limit' => 500,
-                                ]
-                            )['terms'] ?? [],
+                            'label' => Value::row($slot)['label'],
+                            'terms' => $list['terms'] ?? [],
                         ];
                     }
 
@@ -205,10 +216,10 @@ final class People
                     }
 
                     foreach (array_values((array) $in['ordered_ids']) as $i => $id) {
-                        if (get_post_type((int) $id) === self::TYPE) {
+                        if (get_post_type(Value::int($id)) === self::TYPE) {
                             wp_update_post(
                                 [
-                                    'ID' => (int) $id,
+                                    'ID' => Value::int($id),
                                     'menu_order' => $i,
                                 ]
                             );
@@ -241,7 +252,7 @@ final class People
                 continue;
             }
 
-            $meta[$fields[$slug]['key']] = $fields[$slug]['type'] === 'wysiwyg' ? wp_kses_post((string) $value) : sanitize_text_field((string) $value);
+            $meta[$fields[$slug]['key']] = $fields[$slug]['type'] === 'wysiwyg' ? wp_kses_post(Value::str($value)) : sanitize_text_field(Value::str($value));
         }
 
         $terms = [];
@@ -280,7 +291,7 @@ final class People
 
         $post = ['post_type' => self::TYPE];
         if (isset($in['name'])) {
-            $post['post_title'] = sanitize_text_field($in['name']);
+            $post['post_title'] = sanitize_text_field(Value::text($in['name']));
         }
 
         if (isset($in['bio_markdown'])) {
@@ -288,7 +299,7 @@ final class People
                 [
                     [
                         'type' => 'prose',
-                        'markdown' => (string) $in['bio_markdown'],
+                        'markdown' => Value::str($in['bio_markdown']),
                     ],
                 ],
                 $post_id ?: null,
@@ -302,7 +313,7 @@ final class People
         }
 
         if (isset($in['menu_order'])) {
-            $post['menu_order'] = (int) $in['menu_order'];
+            $post['menu_order'] = Value::int($in['menu_order']);
         }
 
         if (isset($in['featured_image'])) {
@@ -311,7 +322,7 @@ final class People
                 return $img;
             }
 
-            $post['meta_input']['_thumbnail_id'] = (int) $img;
+            $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
         if (! empty($in['dry_run'])) {
@@ -368,10 +379,14 @@ final class People
         }
 
         if (! empty($in['client_token'])) {
-            update_post_meta($id, '_uamswp_mcp_client_token', sanitize_text_field($in['client_token']));
+            update_post_meta($id, '_uamswp_mcp_client_token', sanitize_text_field(Value::text($in['client_token'])));
         }
 
         $record = Content_Reader::read($id);
+        if (is_wp_error($record)) {
+            return $record;
+        }
+
         $record['people'] = [];
         foreach ($fields as $slug => $f) {
             $record['people'][$slug] = get_post_meta($id, $f['key'], true);

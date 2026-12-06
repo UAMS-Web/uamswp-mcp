@@ -28,7 +28,7 @@ final class Block_Compiler
 {
     private Reference_Resolver $resolver;
 
-    /** @var string[] */
+    /** @var array<array<mixed>|string> */
     private array $errors = [];
 
     public function __construct(?Reference_Resolver $resolver = null)
@@ -88,7 +88,7 @@ final class Block_Compiler
     /**
      * Names of ACF blocks registered on this site (without the acf/ prefix).
      *
-     * @return array<mixed>
+     * @return list<string>
      */
     public static function acf_block_names(): array
     {
@@ -137,7 +137,7 @@ final class Block_Compiler
         $override = null;
         if ($has_template) {
             $id = (int) $post->ID;
-            $override = (static fn ($value, $object_id, $meta_key) => ((int) $object_id === $id && $meta_key === '_wp_page_template') ? [$template] : $value);
+            $override = (static fn ($value, $object_id, $meta_key) => (Value::int($object_id) === $id && $meta_key === '_wp_page_template') ? [$template] : $value);
             add_filter('get_post_metadata', $override, 10, 3);
         }
 
@@ -156,7 +156,7 @@ final class Block_Compiler
      * @phpstan-impure
      *
      * @param  mixed  $section
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      * @return array<mixed>[]|null parsed blocks or null on error.
      */
     private function compile_section($section, string $path, $allowed): ?array
@@ -176,18 +176,18 @@ final class Block_Compiler
             return null;
         }
 
-        $type = (string) $section['type'];
+        $type = Value::str($section['type']);
 
         switch ($type) {
             case 'prose':
-                return $this->prose_blocks((string) ($section['markdown'] ?? ''), $allowed, $path);
+                return $this->prose_blocks(Value::str($section['markdown'] ?? ''), $allowed, $path);
 
             case 'html':
                 if (! $this->block_allowed('core/html', $allowed, $path)) {
                     return null;
                 }
 
-                $html = wp_kses_post((string) ($section['html'] ?? ''));
+                $html = wp_kses_post(Value::str($section['html'] ?? ''));
 
                 return [self::block('core/html', [], $html)];
 
@@ -201,9 +201,9 @@ final class Block_Compiler
                 }
 
                 $fields = [
-                    'section_heading' => (string) ($section['heading'] ?? ''),
+                    'section_heading' => Value::str($section['heading'] ?? ''),
                     'section_hide_heading' => ! empty($section['hide_heading']),
-                    'section_background_color' => (string) ($section['background_color'] ?? 'bg-auto'),
+                    'section_background_color' => Value::str($section['background_color'] ?? 'bg-auto'),
                 ];
                 $block = $this->acf_block('uams-section', $fields, $allowed, $path);
                 if ($block === null) {
@@ -224,7 +224,7 @@ final class Block_Compiler
     }
 
     /**
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      */
     private function block_allowed(string $name, $allowed, string $path): bool
     {
@@ -244,7 +244,7 @@ final class Block_Compiler
      * Build a parsed acf/<name> block from field values keyed by field name.
      *
      * @param  array<mixed>  $fields_by_name
-     * @param  array<mixed>|bool  $allowed
+     * @param  string[]|true  $allowed
      * @return array<mixed>|null
      */
     private function acf_block(string $short, array $fields_by_name, $allowed, string $path): ?array
@@ -307,7 +307,7 @@ final class Block_Compiler
      * field needs a value, and text keeps to its character limit. Hidden fields are skipped, as
      * the editor skips them. Groups and repeater rows are checked the same way, one level down.
      *
-     * @param  array<mixed>  $defs  Field definitions keyed by name.
+     * @param  array<array<mixed>>  $defs  Field definitions keyed by name.
      * @param  array<mixed>  $values  Submitted values keyed by name.
      * @param  string  $path  Error path for this level.
      * @param  array<mixed>  $outer_vals  Enclosing levels' values keyed by field key, for conditions.
@@ -318,9 +318,9 @@ final class Block_Compiler
         $vals = $outer_vals;
         $by_key = $outer_defs;
         foreach ($defs as $name => $def) {
-            $by_key[$def['key']] = $def;
+            $by_key[Value::key($def['key'])] = $def;
             if (array_key_exists($name, $values)) {
-                $vals[$def['key']] = $values[$name];
+                $vals[Value::key($def['key'])] = $values[$name];
             }
         }
 
@@ -346,9 +346,9 @@ final class Block_Compiler
                 continue;
             }
 
-            $max = (int) ($def['maxlength'] ?? 0);
+            $max = Value::int($def['maxlength'] ?? 0);
             if ($max && is_string($value) && in_array($def['type'], ['text', 'textarea'], true)) {
-                $len = function_exists('acf_strlen') ? acf_strlen($value) : mb_strlen($value);
+                $len = function_exists('acf_strlen') ? Value::int(acf_strlen($value)) : mb_strlen($value);
                 if ($len > $max) {
                     $this->errors[] = [
                         'field' => $where,
@@ -387,7 +387,8 @@ final class Block_Compiler
 
             $subs = [];
             foreach ((array) $def['sub_fields'] as $sub) {
-                $subs[$sub['name']] = $sub;
+                $sub = Value::expect_array($sub);
+                $subs[Value::key($sub['name'])] = $sub;
             }
 
             if ($def['type'] === 'group') {
@@ -434,8 +435,8 @@ final class Block_Compiler
      */
     private static function row_count_problem(array $def, int $count): ?string
     {
-        $min = (int) ($def['min'] ?? 0);
-        $max = (int) ($def['max'] ?? 0);
+        $min = Value::int($def['min'] ?? 0);
+        $max = Value::int($def['max'] ?? 0);
         if ($count >= $min && (! $max || $count <= $max)) {
             return null;
         }
@@ -482,8 +483,10 @@ final class Block_Compiler
                 $rows = is_array($value) ? array_values($value) : [];
                 foreach ($rows as $i => $row) {
                     foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                        if (array_key_exists($sub['name'], (array) $row)) {
-                            $this->flatten_into($data, $sub, "{$prefix}_{$i}_{$sub['name']}", $row[$sub['name']], "{$path}[{$i}].{$sub['name']}");
+                        $sub = Value::expect_array($sub);
+                        $name = Value::key($sub['name']);
+                        if (array_key_exists($name, (array) $row)) {
+                            $this->flatten_into($data, $sub, "{$prefix}_{$i}_{$name}", Value::expect_array($row)[$name], "{$path}[{$i}].{$name}");
                         }
                     }
                 }
@@ -497,8 +500,10 @@ final class Block_Compiler
                 $data[$prefix] = '';
                 $data['_'.$prefix] = $field['key'];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    if (is_array($value) && array_key_exists($sub['name'], $value)) {
-                        $this->flatten_into($data, $sub, "{$prefix}_{$sub['name']}", $value[$sub['name']], "{$path}.{$sub['name']}");
+                    $sub = Value::expect_array($sub);
+                    $name = Value::key($sub['name']);
+                    if (is_array($value) && array_key_exists($name, $value)) {
+                        $this->flatten_into($data, $sub, "{$prefix}_{$name}", $value[$name], "{$path}.{$name}");
                     }
                 }
 
@@ -508,7 +513,7 @@ final class Block_Compiler
                 $multi = in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true);
                 $ids = [];
                 foreach ($multi ? (array) $value : [$value] as $ref) {
-                    $r = $this->resolver->term($field['taxonomy'], $ref);
+                    $r = $this->resolver->term(Value::expect_string($field['taxonomy']), $ref);
                     if (is_wp_error($r)) {
                         $this->errors[] = [
                             'field' => $path,
@@ -530,7 +535,7 @@ final class Block_Compiler
                 $multi = $field['type'] === 'relationship' || ! empty($field['multiple']);
                 $ids = [];
                 foreach ($multi ? (array) $value : [$value] as $ref) {
-                    $r = $this->resolver->post((array) ($field['post_type'] ?? []), $ref);
+                    $r = $this->resolver->post(Value::strings((array) ($field['post_type'] ?? [])), $ref);
                     if (is_wp_error($r)) {
                         $this->errors[] = [
                             'field' => $path,
@@ -590,10 +595,11 @@ final class Block_Compiler
                     $value = ['url' => $value];
                 }
 
+                $value = Value::lookup($value);
                 $value = [
-                    'title' => (string) ($value['title'] ?? ''),
-                    'url' => esc_url_raw((string) ($value['url'] ?? '')),
-                    'target' => (string) ($value['target'] ?? ''),
+                    'title' => Value::str($value['title'] ?? ''),
+                    'url' => esc_url_raw(Value::str($value['url'] ?? '')),
+                    'target' => Value::str($value['target'] ?? ''),
                 ];
                 break;
 
@@ -603,25 +609,25 @@ final class Block_Compiler
                 $choices = array_map(strval(...), array_keys((array) ($field['choices'] ?? [])));
                 $vals = ($field['type'] === 'select' && ! empty($field['multiple'])) ? (array) $value : [$value];
                 foreach ($vals as $v) {
-                    if ($choices && ! in_array((string) $v, $choices, true)) {
+                    if ($choices && ! in_array(Value::str($v), $choices, true)) {
                         $this->errors[] = [
                             'field' => $path,
-                            'message' => "\"{$v}\" is not a valid choice. Choices: ".implode(', ', $choices),
+                            'message' => '"'.Value::str($v).'" is not a valid choice. Choices: '.implode(', ', $choices),
                         ];
 
                         return;
                     }
                 }
 
-                $value = ($field['type'] === 'select' && ! empty($field['multiple'])) ? array_map(strval(...), $vals) : (string) $value;
+                $value = ($field['type'] === 'select' && ! empty($field['multiple'])) ? Value::strings($vals) : Value::str($value);
                 break;
 
             case 'wysiwyg':
-                $value = wp_kses_post((string) $value);
+                $value = wp_kses_post(Value::str($value));
                 break;
 
             default:
-                $value = is_array($value) ? $value : (string) $value;
+                $value = is_array($value) ? $value : Value::str($value);
         }
 
         $data[$prefix] = $value;
@@ -633,13 +639,13 @@ final class Block_Compiler
     /* ------------------------------------------------------------------ */
 
     /**
-     * @param  array<mixed>|bool  $allowed
-     * @return array<mixed>
+     * @param  string[]|true  $allowed
+     * @return list<array<mixed>>
      */
     private function prose_blocks(string $markdown, $allowed, string $path): array
     {
         $blocks = [];
-        $lines = preg_split('/\r\n|\r|\n/', trim($markdown));
+        $lines = preg_split('/\r\n|\r|\n/', trim($markdown)) ?: [];
         /** @var list<string> $para */
         $para = [];
         /** @var array{ordered: bool, items: list<string>}|null $list */
@@ -747,12 +753,22 @@ final class Block_Compiler
     /** Inline Markdown: escape, then links, bold, italic, code. */
     public static function inline(string $text): string
     {
-        $text = esc_html($text);
-        $text = preg_replace('/\[([^\]]+)\]\(([^)\s]+)\)/', '<a href="$2">$1</a>', $text);
-        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
-        $text = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/', '<em>$1</em>', $text);
+        // Applied in this order, each to the result of the one before.
+        $html = preg_replace(
+            [
+                '/\[([^\]]+)\]\(([^)\s]+)\)/',
+                '/\*\*(.+?)\*\*/',
+                '/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/',
+                '/`([^`]+)`/',
+            ],
+            ['<a href="$2">$1</a>', '<strong>$1</strong>', '<em>$1</em>', '<code>$1</code>'],
+            esc_html($text)
+        );
+        if ($html === null) {
+            throw new \RuntimeException('Inline Markdown could not be converted: '.preg_last_error_msg()); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- PHP's own error text, not output.
+        }
 
-        return preg_replace('/`([^`]+)`/', '<code>$1</code>', $text);
+        return $html;
     }
 
     /**
