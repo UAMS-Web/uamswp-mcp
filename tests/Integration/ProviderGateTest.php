@@ -5,6 +5,7 @@ namespace UamswpMcp\Tests\Integration;
 use UAMSWP\MCP\Services\Provider_Gate;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 use UamswpMcp\Tests\Support\ProviderFixture;
+use UamswpMcp\Tests\Support\SetsAsideSiteTables;
 
 /**
  * Provider_Gate, the Phase 0 gate: build_input() rebuilds a provider as writer
@@ -45,6 +46,15 @@ use UamswpMcp\Tests\Support\ProviderFixture;
 final class ProviderGateTest extends IntegrationTestCase {
 
 	use ProviderFixture;
+	use SetsAsideSiteTables;
+
+	public static function wpSetUpBeforeClass(): void {
+		self::set_aside_site_tables( array( 'uamswp_physicians', 'uamswp_locations', 'facetwp_index' ) );
+	}
+
+	public static function wpTearDownAfterClass(): void {
+		self::restore_site_tables();
+	}
 
 	const GROUP = 'group_uamswp_gate_test';
 
