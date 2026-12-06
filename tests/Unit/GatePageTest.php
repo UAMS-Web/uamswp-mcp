@@ -442,6 +442,46 @@ describe('render', function (): void {
             ->and(str_contains($html, 'notice'))->toBeFalse();
     });
 
+    it('stops on stored differences that are not a list, rather than leaving them out', function (): void {
+        $state = gate_page_test_wp();
+        $state->transients['uamswp_mcp_gate_result_5'] = [['reference' => 41, 'twin' => 90, 'passed' => false, 'diffs' => 'not a list', 'notes' => [], 'time' => 't', 'error' => ''], 86400];
+        Functions\when('get_posts')->justReturn([]);
+        Functions\when('get_the_title')->justReturn('Smith, Ann');
+
+        $level = ob_get_level();
+        try {
+            expect(gate_page_test_render(...))->toThrow(TypeError::class, 'Expected an array, string given');
+        } finally {
+            while (ob_get_level() > $level) {
+                ob_end_clean();
+            }
+        }
+    });
+
+    it('reads a stored difference row that is null as an undefined key and carries on', function (): void {
+        $state = gate_page_test_wp();
+        $state->transients['uamswp_mcp_gate_result_5'] = [['reference' => 41, 'twin' => 90, 'passed' => false, 'diffs' => [null], 'notes' => [], 'time' => 't', 'error' => ''], 86400];
+        Functions\when('get_posts')->justReturn([]);
+        Functions\when('get_the_title')->justReturn('Smith, Ann');
+        Functions\when('wp_nonce_field')->justReturn('');
+        Functions\when('submit_button')->justReturn('');
+
+        $warnings = [];
+        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
+            $warnings[] = [$level, $message];
+
+            return true;
+        });
+        try {
+            $html = gate_page_test_render();
+        } finally {
+            restore_error_handler();
+        }
+
+        expect($warnings[0] ?? null)->toBe([E_WARNING, 'Undefined array key "what"'])
+            ->and($html)->toContain('<tr><td><code></code></td>');
+    });
+
     it('stops on stored notes that are not a list, rather than leaving them out', function (): void {
         $state = gate_page_test_wp();
         $state->transients['uamswp_mcp_gate_result_5'] = [['reference' => 41, 'twin' => 90, 'passed' => true, 'diffs' => [], 'notes' => 'not a list', 'time' => 't', 'error' => ''], 86400];

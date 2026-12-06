@@ -243,6 +243,16 @@ describe('diff-provider', function (): void {
         WP_CLI::$run = (object) ['return_code' => $code, 'stdout' => is_string($stdout) ? $stdout : json_encode($stdout), 'stderr' => $stderr];
     }
 
+    it('logs a note that is an integer as a string', function (): void {
+        cli_test_compare(0, ['diffs' => [], 'notes' => [5]]);
+        WP_CLI::$runner = (object) ['config' => ['url' => 'https://example.test/sub/', 'path' => '/srv/wp']];
+
+        cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+
+        expect(array_column(cli_test_calls('log'), 1))->toContain('5')
+            ->and(array_column(cli_test_calls('log'), 1))->not->toContain(5);
+    });
+
     it('writes a twin, compares it in a fresh process, deletes it, and passes', function (): void {
         cli_test_compare(0, ['diffs' => [], 'notes' => ['Compared 2 fields.']]);
         WP_CLI::$runner = (object) ['config' => ['url' => 'https://example.test/sub/', 'path' => '/srv/wp']];
