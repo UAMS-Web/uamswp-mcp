@@ -22,8 +22,10 @@
     <!-- PLACEHOLDER: the directories and files holding first-party PHP. In a
          fork of a vendor plugin, only the paths that hold our modifications. -->
     <file>.</file>
+    <!-- Third-party code. -->
     <exclude-pattern>vendor/*</exclude-pattern>
     <exclude-pattern>node_modules/*</exclude-pattern>
+    <!-- Tests are PHPUnit and Pest files with their own conventions; PHPCS gates the plugin code. -->
     <exclude-pattern>tests/*</exclude-pattern>
     <!-- PHPStan's result and container cache (phpstan.neon.dist tmpDir): generated PHP, not ours. -->
     <exclude-pattern>.phpstan/*</exclude-pattern>
