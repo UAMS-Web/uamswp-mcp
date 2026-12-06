@@ -32,7 +32,7 @@ The [wiki](https://github.com/UAMS-Web/uamswp-mcp/wiki) covers connecting, the s
 
 ## Branches and releases
 
-- All work goes on a branch cut from `main`. Never push to `main`; it only changes through a pull request from that branch, which Brent merges (Todd merges only uams-2020 and UAMSWP-Find-a-Doc). GitHub enforces the pull request for everyone. There is no `staging` branch.
+- All work goes on a branch cut from `main`. Never push to `main`; it only changes through a pull request from that branch. GitHub enforces the pull request for everyone. What must hold before a merge is in [`.claude/rules/pre-merge-check.md`](.claude/rules/pre-merge-check.md). There is no `staging` branch.
 - CI (lint, PHPStan, unit and integration tests) runs on every push and pull request.
 - A release is tagged from `main` after the merge, named `vX.Y.Z`, with the zip built from that commit (`uamswp-mcp-X.Y.Z-<short sha>.zip`) and its SHA-256 in the notes.
 - The rollout kit, [UAMS-Web/uamshealth-upgrade](https://github.com/UAMS-Web/uamshealth-upgrade), links to the latest release; update its links and checksum through a pull request there.
