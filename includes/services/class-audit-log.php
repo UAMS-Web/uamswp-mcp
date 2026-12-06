@@ -136,9 +136,9 @@ final class Audit_Log
         $message = is_wp_error($result) ? $result->get_error_message() : $note;
         $post_id = 0;
         if (is_array($result) && ! empty($result['post_id'])) {
-            $post_id = (int) $result['post_id'];
+            $post_id = Value::int($result['post_id']);
         } elseif (! empty($input['post_id'])) {
-            $post_id = (int) $input['post_id'];
+            $post_id = Value::int($input['post_id']);
         }
 
         // Upgrade the 'attempt' row written by wp_ability_invoked in this request, if any.
@@ -190,7 +190,7 @@ final class Audit_Log
                 'created_at' => current_time('mysql', true),
                 'user_id' => get_current_user_id(),
                 'ability' => $ability,
-                'post_id' => $post_id ?: (int) ($input['post_id'] ?? 0),
+                'post_id' => $post_id ?: Value::int($input['post_id'] ?? 0),
                 'outcome' => $outcome,
                 'input_hash' => self::hash($input),
                 'fields' => self::field_names($input),
@@ -234,7 +234,7 @@ final class Audit_Log
     private static function request_id(): string
     {
         static $id = null;
-        $id ??= isset($_SERVER['HTTP_MCP_SESSION_ID']) ? sanitize_text_field(wp_unslash($_SERVER['HTTP_MCP_SESSION_ID'])).':'.substr(wp_generate_uuid4(), 0, 8) : wp_generate_uuid4();
+        $id ??= isset($_SERVER['HTTP_MCP_SESSION_ID']) ? sanitize_text_field(Value::text(wp_unslash($_SERVER['HTTP_MCP_SESSION_ID']))).':'.substr(wp_generate_uuid4(), 0, 8) : wp_generate_uuid4(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- sanitize_text_field() is applied.
 
         return $id;
     }
@@ -242,7 +242,7 @@ final class Audit_Log
     public static function purge(): void
     {
         global $wpdb;
-        $days = (int) Plugin::settings()['audit_retention'];
+        $days = Value::int(Plugin::settings()['audit_retention']);
         $wpdb->query($wpdb->prepare('DELETE FROM '.self::table().' WHERE created_at < %s', gmdate('Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS))); // phpcs:ignore WordPress.DB
     }
 

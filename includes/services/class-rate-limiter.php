@@ -20,7 +20,7 @@ final class Rate_Limiter
     public static function check(string $ability, bool $is_write): true|WP_Error
     {
         $settings = Plugin::settings();
-        $limit = (int) ($is_write ? $settings['rate_limit_writes'] : $settings['rate_limit_reads']);
+        $limit = Value::int($is_write ? $settings['rate_limit_writes'] : $settings['rate_limit_reads']);
         if ($limit <= 0) {
             return true;
         }
@@ -28,9 +28,9 @@ final class Rate_Limiter
         $user = get_current_user_id();
         $bucket = intdiv(time(), self::WINDOW);
         $key = sprintf('uamswp_mcp_rl_%d_%s_%d', $user, $is_write ? 'w' : 'r', $bucket);
-        $count = (int) wp_cache_get($key, 'uamswp_mcp');
+        $count = Value::int(wp_cache_get($key, 'uamswp_mcp'));
         if (wp_cache_get($key, 'uamswp_mcp') === false) {
-            $count = (int) get_transient($key);
+            $count = Value::int(get_transient($key));
         }
 
         $count++;

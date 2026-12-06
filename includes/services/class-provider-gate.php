@@ -46,8 +46,8 @@ final class Provider_Gate
         $raw = [];
         $by_key = [];
         foreach ($defs as $f) {
-            $raw[$f['key']] = get_field($f['key'], $ref, false);
-            $by_key[$f['key']] = $f;
+            $raw[Value::key($f['key'])] = get_field($f['key'], $ref, false);
+            $by_key[Value::key($f['key'])] = $f;
         }
 
         $this->raw = $raw;
@@ -63,8 +63,8 @@ final class Provider_Gate
             }
 
             // The admin form cannot save a taxonomy field whose taxonomy is not registered, so neither does the twin.
-            if ($f['type'] === 'taxonomy' && ! taxonomy_exists((string) $f['taxonomy'])) {
-                $skipped[] = $name.' (taxonomy '.$f['taxonomy'].' is not registered)';
+            if ($f['type'] === 'taxonomy' && ! taxonomy_exists(Value::str($f['taxonomy']))) {
+                $skipped[] = $name.' (taxonomy '.Value::str($f['taxonomy']).' is not registered)';
 
                 continue;
             }
@@ -74,7 +74,7 @@ final class Provider_Gate
             if (self::is_post_ref($f)) {
                 $kept = self::drop_missing($v);
                 if ($kept !== $v) {
-                    $skipped[] = $name.' link(s) to deleted post(s) '.implode(', ', array_diff(array_map(intval(...), (array) $v), array_map(intval(...), (array) $kept)));
+                    $skipped[] = $name.' link(s) to deleted post(s) '.implode(', ', array_diff(array_map(Value::int(...), (array) $v), array_map(Value::int(...), (array) $kept)));
                 }
 
                 $v = $kept;
@@ -136,7 +136,7 @@ final class Provider_Gate
             return $result;
         }
 
-        return (int) $result['post_id'];
+        return Value::int($result['post_id']);
     }
 
     /** Is this post a twin the gate wrote (a provider, never published, with the twin title)? */
@@ -453,7 +453,7 @@ final class Provider_Gate
         $names = [];
         foreach ((array) $def['columns'] as $c) {
             if (is_array($c) && ! empty($c['name'])) {
-                $names[] = (string) $c['name'];
+                $names[] = Value::str($c['name']);
             }
         }
 
@@ -474,7 +474,7 @@ final class Provider_Gate
             return is_array($j) ? $j : $v;
         }
 
-        return maybe_unserialize($v);
+        return Value::unserialized($v);
     }
 
     /**
@@ -527,11 +527,14 @@ final class Provider_Gate
                 $rows = [];
                 foreach ((array) $v as $row) {
                     $r = [];
+                    $cells = Value::lookup($row);
                     foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                        if (isset($row[$sub['key']]) && $this->usable_raw($sub, $row[$sub['key']]) && $this->sub_visible($sub, (array) $row, (array) $field['sub_fields'])) {
-                            $conv = $this->raw_to_names($sub, $row[$sub['key']]);
+                        $sub = Value::expect_array($sub);
+                        $key = Value::key($sub['key']);
+                        if (isset($cells[$key]) && $this->usable_raw($sub, $cells[$key]) && $this->sub_visible($sub, (array) $row, (array) $field['sub_fields'])) {
+                            $conv = $this->raw_to_names($sub, $cells[$key]);
                             if ($conv !== []) {
-                                $r[$sub['name']] = $conv;
+                                $r[Value::key($sub['name'])] = $conv;
                             }
                         }
                     }
@@ -544,10 +547,12 @@ final class Provider_Gate
             case 'clone':
                 $g = [];
                 foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
-                    if (is_array($v) && isset($v[$sub['key']]) && $this->usable_raw($sub, $v[$sub['key']]) && $this->sub_visible($sub, $v, (array) $field['sub_fields'])) {
-                        $conv = $this->raw_to_names($sub, $v[$sub['key']]);
+                    $sub = Value::expect_array($sub);
+                    $key = Value::key($sub['key']);
+                    if (is_array($v) && isset($v[$key]) && $this->usable_raw($sub, $v[$key]) && $this->sub_visible($sub, $v, (array) $field['sub_fields'])) {
+                        $conv = $this->raw_to_names($sub, $v[$key]);
                         if ($conv !== []) {
-                            $g[$sub['name']] = $conv;
+                            $g[Value::key($sub['name'])] = $conv;
                         }
                     }
                 }
@@ -571,7 +576,8 @@ final class Provider_Gate
     {
         $by_key = $this->by_key;
         foreach ($sub_fields as $s) {
-            $by_key[$s['key']] = $s;
+            $s = Value::expect_array($s);
+            $by_key[Value::key($s['key'])] = $s;
         }
 
         return Acf_Writer::conditions_met($sub, array_merge($this->raw, $siblings), $by_key);
@@ -585,7 +591,7 @@ final class Provider_Gate
      */
     private function usable_raw(array $field, $v): bool
     {
-        if ($field['type'] === 'taxonomy' && ! taxonomy_exists((string) $field['taxonomy'])) {
+        if ($field['type'] === 'taxonomy' && ! taxonomy_exists(Value::str($field['taxonomy']))) {
             return false;
         }
 
@@ -621,7 +627,7 @@ final class Provider_Gate
             return '1';
         }
 
-        return trim((string) $v);
+        return trim(Value::str($v));
     }
 
     /**
@@ -629,7 +635,7 @@ final class Provider_Gate
      */
     private function short($v): string
     {
-        $s = is_array($v) ? wp_json_encode($v) : (string) $v;
+        $s = is_array($v) ? wp_json_encode($v) : Value::str($v);
         if ($s === false) {
             return 'UNENCODABLE';
         }

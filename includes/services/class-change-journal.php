@@ -129,7 +129,7 @@ final class Change_Journal
      */
     public static function on_trash($trash, $post)
     {
-        self::touch($post instanceof \WP_Post ? $post->ID : (int) $post);
+        self::touch($post instanceof \WP_Post ? $post->ID : Value::int($post));
 
         return $trash;
     }
@@ -262,7 +262,7 @@ final class Change_Journal
     }
 
     /**
-     * @param  array<mixed>  $s
+     * @param  array{post: array<mixed>|null, meta: array<mixed>, terms: array<mixed>, tables: array<mixed>}  $s  A snapshot().
      * @param  string[]  $volatile  Meta keys left out.
      * @param  bool  $as_set  Leave out blank meta rows and sort the rest by key and value, so
      *                        neither their order nor a blank row counts.
@@ -273,9 +273,10 @@ final class Change_Journal
             unset($s['post']['post_modified'], $s['post']['post_modified_gmt']);
         }
 
+        $rows = array_map(Value::expect_array(...), $s['meta']);
         $s['meta'] = array_values(
             array_filter(
-                $s['meta'],
+                $rows,
                 static fn (array $m): bool => ! in_array($m['meta_key'], $volatile, true)
             )
         );
@@ -303,12 +304,13 @@ final class Change_Journal
             return;
         }
 
-        $row = $snap['post'];
+        $row = Value::expect_array($snap['post']);
         unset($row['ID']);
         $wpdb->update($wpdb->posts, $row, ['ID' => $post_id]); // phpcs:ignore WordPress.DB
 
         $wpdb->delete($wpdb->postmeta, ['post_id' => $post_id]); // phpcs:ignore WordPress.DB
         foreach ((array) $snap['meta'] as $m) {
+            $m = Value::row($m);
             $wpdb->insert( // phpcs:ignore WordPress.DB
                 $wpdb->postmeta,
                 [
@@ -321,7 +323,7 @@ final class Change_Journal
 
         foreach ((array) $snap['terms'] as $tax => $ids) {
             if (taxonomy_exists($tax)) {
-                wp_set_object_terms($post_id, array_map(intval(...), (array) $ids), $tax);
+                wp_set_object_terms($post_id, array_map(Value::int(...), (array) $ids), $tax);
             }
         }
 
