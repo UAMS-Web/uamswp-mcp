@@ -747,12 +747,22 @@ final class Block_Compiler
     /** Inline Markdown: escape, then links, bold, italic, code. */
     public static function inline(string $text): string
     {
-        $text = esc_html($text);
-        $text = preg_replace('/\[([^\]]+)\]\(([^)\s]+)\)/', '<a href="$2">$1</a>', $text);
-        $text = preg_replace('/\*\*(.+?)\*\*/', '<strong>$1</strong>', $text);
-        $text = preg_replace('/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/', '<em>$1</em>', $text);
+        // Applied in this order, each to the result of the one before.
+        $html = preg_replace(
+            [
+                '/\[([^\]]+)\]\(([^)\s]+)\)/',
+                '/\*\*(.+?)\*\*/',
+                '/(?<!\*)\*(?!\*)(.+?)(?<!\*)\*(?!\*)/',
+                '/`([^`]+)`/',
+            ],
+            ['<a href="$2">$1</a>', '<strong>$1</strong>', '<em>$1</em>', '<code>$1</code>'],
+            esc_html($text)
+        );
+        if ($html === null) {
+            throw new \RuntimeException('Inline Markdown could not be converted: '.preg_last_error_msg()); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- PHP's own error text, not output.
+        }
 
-        return preg_replace('/`([^`]+)`/', '<code>$1</code>', $text);
+        return $html;
     }
 
     /**

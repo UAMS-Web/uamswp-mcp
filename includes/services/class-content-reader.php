@@ -206,7 +206,9 @@ final class Content_Reader
      */
     public static function text(string $html, bool $full = false): array|string
     {
-        $t = trim(preg_replace('/\s+/', ' ', wp_strip_all_tags($html)));
+        $plain = wp_strip_all_tags($html);
+        // If the pattern engine gives up, keep the text with its spacing rather than lose it.
+        $t = trim(preg_replace('/\s+/', ' ', $plain) ?? $plain);
         if (! $full && mb_strlen($t) > self::TRUNCATE) {
             return [
                 'text' => mb_substr($t, 0, self::TRUNCATE).'…',

@@ -108,6 +108,10 @@ final class Provider_Gate
     public function write_twin(int $ref, array $input)
     {
         $post = get_post($ref);
+        if (! $post) {
+            return new WP_Error('uamswp_no_post', "No provider {$ref}.");
+        }
+
         $row = [
             'post_title' => $post->post_title.self::TWIN_SUFFIX,
             'post_status' => 'draft',
@@ -288,13 +292,22 @@ final class Provider_Gate
 
         // Post row.
         $tp = get_post($twin);
-        foreach (['post_excerpt', 'post_parent', 'menu_order'] as $col) {
-            if ((string) $post->$col !== (string) $tp->$col) {
-                $diffs[] = [
-                    'what' => 'post:'.$col,
-                    'reference' => $this->short($post->$col),
-                    'twin' => $this->short($tp->$col),
-                ];
+        if (! $post || ! $tp) {
+            // A post that is gone was not compared, so the gate must not pass.
+            $diffs[] = [
+                'what' => 'post',
+                'reference' => $post ? 'read' : 'MISSING',
+                'twin' => $tp ? 'read' : 'MISSING',
+            ];
+        } else {
+            foreach (['post_excerpt', 'post_parent', 'menu_order'] as $col) {
+                if ((string) $post->$col !== (string) $tp->$col) {
+                    $diffs[] = [
+                        'what' => 'post:'.$col,
+                        'reference' => $this->short($post->$col),
+                        'twin' => $this->short($tp->$col),
+                    ];
+                }
             }
         }
 
