@@ -29,7 +29,7 @@ use WP_REST_Request;
  * described; the own-records note for every role, or without its editor-groups
  * clause; the policy check skipped.
  *
- * Checked end to end on the local copy of uamshealth.com (MCP Adapter 0.6.1):
+ * Checked end to end on a local copy of the site (MCP Adapter 0.6.1):
  * a real doc_editor's tools/call on a provider outside their groups returned
  * the own-records reason, and an administrator not on the allowlist was
  * refused at initialize with the not-on-the-list reason.

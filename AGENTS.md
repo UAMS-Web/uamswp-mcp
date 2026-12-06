@@ -62,7 +62,7 @@ Local dev: Laravel Herd site with WordPress 7.0.x, ACF PRO current, MCP Adapter 
 
 ## Phase status
 
-- Phase 0 (upgrade + gate): uamshealth.com upgraded to WordPress 7.0.5 and current ACF PRO. Run `diff-provider` on staging; it must pass before Phase 2 work starts.
+- Phase 0 (upgrade + gate): the target install upgraded to WordPress 7.0.5 and current ACF PRO. Run `diff-provider` on staging; it must pass before Phase 2 work starts.
 - Phase 1 (pages, posts, KB): scaffolded here; needs the serialized `acf/*` block format confirmed against a page saved in the real editor (see `docs/block-compiler.md`, "Verify before shipping").
 - Phase 2 (clinical): writer and abilities scaffolded; gated on Phase 0.
 - Phase 3 (multisite, people, connector auth): people abilities scaffolded; OAuth deferred.

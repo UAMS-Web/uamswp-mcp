@@ -13,11 +13,11 @@ use UamswpMcp\Tests\Support\IntegrationTestCase;
  *
  * Opening a record's edit screen must not count. Measured on October 8, 2026,
  * on a provider and a page, after an approved change:
- * - SEOPress 5.5.1 (uamshealth.com) rewrites _seopress_analysis_data, and
+ * - SEOPress 5.5.1 rewrites _seopress_analysis_data, and
  *   deletes _seopress_analysis_target_kw and adds it back, with the same value
  *   on the provider and blank on the page, which had none;
  * - Relevanssi Premium 2.30.3 adds _relevanssi_related_posts on the page;
- * - SEOPress 7.6.1 (uamshealth.dev) changed nothing but the edit lock.
+ * - SEOPress 7.6.1 changed nothing but the edit lock.
  * A real edit must still count.
  *
  * Hand mutations, each applied alone and reverted, every one failing at
