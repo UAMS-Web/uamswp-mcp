@@ -155,12 +155,12 @@ final class Registry
         }
 
         $type = get_post_type_object($post->post_type);
-        $one = $type ? strtolower((string) $type->labels->singular_name) : $post->post_type;
+        $one = $type ? strtolower(Value::str($type->labels->singular_name)) : $post->post_type;
         $reason = 'Your account may not change this '.$one.' (#'.$id.').';
         // An editor limited to their own records (Find-a-Doc's doc_editor) is told what they may change.
-        if ($type && current_user_can($type->cap->edit_posts) && ! current_user_can($type->cap->edit_others_posts)) {
-            $many = strtolower((string) $type->labels->name);
-            $groups = function_exists('uamswp_fad_editor_group_post_types') && isset(uamswp_fad_editor_group_post_types()[$post->post_type]);
+        if ($type && current_user_can(Value::str($type->cap->edit_posts)) && ! current_user_can(Value::str($type->cap->edit_others_posts))) {
+            $many = strtolower(Value::str($type->labels->name));
+            $groups = function_exists('uamswp_fad_editor_group_post_types') && isset(Value::lookup(uamswp_fad_editor_group_post_types())[$post->post_type]);
             $reason .= ' It can change only '.$many.' it is the author of'.($groups ? ', or that are in one of its editor groups.' : '.');
         }
 

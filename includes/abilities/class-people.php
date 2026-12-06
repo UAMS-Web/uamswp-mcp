@@ -38,15 +38,17 @@ final class People
     {
         $out = [];
         foreach ((array) apply_filters('uamspeople_custom_fields', []) as $slug => $f) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- People Showcase's own hook.
-            $key = (string) ($f['key'] ?? '');
+            // A filter may hand back an ArrayAccess entry, which reads as it stands.
+            $f = $f instanceof \ArrayAccess ? $f : Value::lookup($f);
+            $key = Value::str($f['key'] ?? '');
             if (! $key) {
                 continue;
             }
 
             $out[$slug] = [
                 'key' => $key,
-                'label' => (string) ($f['label'] ?? $slug),
-                'type' => (string) ($f['type'] ?? 'text'),
+                'label' => Value::str($f['label'] ?? $slug),
+                'type' => Value::str($f['type'] ?? 'text'),
             ];
         }
 
@@ -54,12 +56,12 @@ final class People
     }
 
     /**
-     * @return array<string,array<mixed>> taxonomy => slot with at least a 'label'.
+     * @return array<mixed> taxonomy => slot, an array with at least a 'label'.
      */
     public static function taxonomies(): array
     {
         if (function_exists('uamspeople_taxonomy_slots')) {
-            return uamspeople_taxonomy_slots();
+            return Value::expect_array(uamspeople_taxonomy_slots());
         }
 
         // People Showcase 2.2.6.4, the released version on the sites, has no slot table
@@ -100,7 +102,7 @@ final class People
             $group_props[$tax] = [
                 'type' => 'array',
                 'items' => ['type' => ['string', 'integer']],
-                'description' => Value::str($slot['label']).' terms (names, slugs, or IDs)',
+                'description' => Value::str(Value::row($slot)['label']).' terms (names, slugs, or IDs)',
             ];
         }
 
@@ -147,9 +149,9 @@ final class People
                 'description' => 'Partial update of a People Showcase entry.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $common),
                 'required' => ['post_id'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write((int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write(Value::int($in['post_id']), $in),
             ],
             'search-people' => [
                 'label' => 'Search people',
@@ -182,7 +184,7 @@ final class People
                         }
 
                         $out[$tax] = [
-                            'label' => $slot['label'],
+                            'label' => Value::row($slot)['label'],
                             'terms' => $list['terms'] ?? [],
                         ];
                     }
@@ -214,10 +216,10 @@ final class People
                     }
 
                     foreach (array_values((array) $in['ordered_ids']) as $i => $id) {
-                        if (get_post_type((int) $id) === self::TYPE) {
+                        if (get_post_type(Value::int($id)) === self::TYPE) {
                             wp_update_post(
                                 [
-                                    'ID' => (int) $id,
+                                    'ID' => Value::int($id),
                                     'menu_order' => $i,
                                 ]
                             );
@@ -320,7 +322,7 @@ final class People
                 return $img;
             }
 
-            $post['meta_input']['_thumbnail_id'] = (int) $img;
+            $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
         if (! empty($in['dry_run'])) {

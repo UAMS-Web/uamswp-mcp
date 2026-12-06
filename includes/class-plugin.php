@@ -17,6 +17,7 @@ use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Brand_Org;
 use UAMSWP\MCP\Services\Plain_Search;
 use UAMSWP\MCP\Services\Review_Queue;
+use UAMSWP\MCP\Services\Value;
 use WP\MCP\Core\McpAdapter;
 
 defined('ABSPATH') || exit;
@@ -124,7 +125,7 @@ final class Plugin
 
         $provider = get_post_type_object('provider');
 
-        return $provider && current_user_can($provider->cap->edit_posts);
+        return $provider && current_user_can(Value::str($provider->cap->edit_posts));
     }
 
     /**

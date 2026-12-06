@@ -27,17 +27,17 @@ final class Kb
 {
     public static function article_type(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt') : 'kb';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt')) : 'kb';
     }
 
     public static function topic_tax(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt_category') : 'kbtopic';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt_category')) : 'kbtopic';
     }
 
     public static function tag_tax(): string
     {
-        return class_exists('MKB_Options') ? (string) \MKB_Options::option('article_cpt_tag') : 'kbtag';
+        return class_exists('MKB_Options') ? Value::str(\MKB_Options::option('article_cpt_tag')) : 'kbtag';
     }
 
     /**
@@ -100,9 +100,9 @@ final class Kb
                 'description' => 'Partial update of a knowledge base article.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $common),
                 'required' => ['post_id'],
-                'permission' => static fn ($in): bool => ! empty($in['post_id']) && current_user_can('edit_post', (int) $in['post_id']),
+                'permission' => static fn (array $in): bool => ! empty($in['post_id']) && current_user_can('edit_post', Value::int($in['post_id'])),
                 'idempotent' => true,
-                'execute' => static fn (array $in) => self::write((int) $in['post_id'], $in),
+                'execute' => static fn (array $in) => self::write(Value::int($in['post_id']), $in),
             ],
             'search-kb' => [
                 'label' => 'Search KB',
