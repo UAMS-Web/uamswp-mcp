@@ -28,7 +28,7 @@ namespace {
         /**
          * @param  array<string, mixed>  $args
          */
-        function wp_register_ability(string $name, array $args): mixed
+        function wp_register_ability(string $name, array $args): ?WP_Ability
         {
             return null;
         }
@@ -55,7 +55,7 @@ namespace {
     }
 
     if (! function_exists('wp_get_ability')) {
-        function wp_get_ability(string $name): mixed
+        function wp_get_ability(string $name): ?WP_Ability
         {
             return null;
         }

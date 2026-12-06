@@ -383,7 +383,7 @@ final class Review_Queue
         }
 
         $ability = function_exists('wp_get_ability') ? wp_get_ability(Value::str($row['ability'])) : null;
-        if (! $ability) {
+        if (! $ability instanceof \WP_Ability) {
             $tool = Value::str($row['ability']);
 
             return self::audit('approve-change', $id, new WP_Error('uamswp_change', "The tool {$tool} is not available."));
