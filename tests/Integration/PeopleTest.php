@@ -303,7 +303,7 @@ final class PeopleTest extends IntegrationTestCase {
 	}
 
 	public function test_an_entry_without_a_page_template_does_not_get_one(): void {
-		// As People Showcase's main branch (on uamshealth.dev) does: its handler writes the template
+		// As People Showcase's main branch does: its handler writes the template
 		// only when the edit form sent one. Without its 2.2.6.4 handler, nothing else writes it.
 		remove_action( 'save_post_uamspeople', 'uamspeople_metabox_save' );
 		$id = People::write( 0, array( 'name' => 'Ann Smith' ) )['post_id'];
