@@ -71,8 +71,9 @@ final class UndoAcrossCustomTablesTest extends IntegrationTestCase {
 		$page = self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Before', 'post_status' => 'draft' ) );
 		$snap = Change_Journal::snapshot( $page );
 		// As on a site that has the tables: a row for a provider, none (null) for a page.
+		// No fixed id: a site that has the tables already has a row with id 1.
 		$snap['tables'] = array(
-			'wptests_uamswp_physicians' => $table_row ? array( 'id' => '1', 'post_id' => (string) $page, 'physician_npi' => '1234567893' ) : null,
+			'wptests_uamswp_physicians' => $table_row ? array( 'post_id' => (string) $page, 'physician_npi' => '1234567893' ) : null,
 			'wptests_uamswp_locations'  => null,
 		);
 		wp_update_post( array( 'ID' => $page, 'post_title' => 'After' ) );
