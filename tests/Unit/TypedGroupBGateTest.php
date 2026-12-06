@@ -111,4 +111,27 @@ it('warns at user level for a list row that is not an object, and still deletes 
         ->and($warnings)->toBe([[E_USER_WARNING, 'Attempt to read property "meta_value" on array']]);
 });
 
+it('reads no custom-table writer from a hook list that is empty or not an array', function (mixed $filters): void {
+    $GLOBALS['wp_filter'] = $filters;
+
+    try {
+        expect(Provider_Gate::custom_tables_write())->toBeFalse();
+    } finally {
+        unset($GLOBALS['wp_filter']);
+    }
+})->with([
+    'array without the hook' => [[]],
+    'null' => [null],
+]);
+
+it('refuses a hook list that is an ArrayAccess object, which it once read as an array', function (): void {
+    $GLOBALS['wp_filter'] = new ArrayObject([]);
+
+    try {
+        expect(static fn () => Provider_Gate::custom_tables_write())->toThrow(Error::class, 'Cannot use object of type ArrayObject as array');
+    } finally {
+        unset($GLOBALS['wp_filter']);
+    }
+});
+
 // cspell:ignore wpdb
