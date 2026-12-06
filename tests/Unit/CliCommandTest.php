@@ -345,6 +345,14 @@ describe('diff-provider', function (): void {
         expect($error)->toBe("{\n    \"errors\": [\n        {\n            \"field\": \"x\"\n        }\n    ]\n}")
             ->and(WP_CLI::$commands)->toBe([]);
     });
+
+    it('says why when the writer error carries no data', function (): void {
+        Patchwork\redefine([Provider_Gate::class, 'write_twin'], fn (int $ref, array $input) => new WP_Error('uamswp_no_post', 'No provider 41.'));
+
+        [$error] = cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+
+        expect($error)->toBe('No provider 41.');
+    });
 });
 
 describe('compare-provider, audit and install', function (): void {

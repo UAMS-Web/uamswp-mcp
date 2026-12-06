@@ -135,7 +135,8 @@ final class Command
         WP_CLI::log('Writing twin of #'.$ref.' ('.$title.') with '.count($built['input']).' fields …');
         $twin = $gate->write_twin($ref, $built['input']);
         if (is_wp_error($twin)) {
-            WP_CLI::error((string) wp_json_encode($twin->get_error_data(), JSON_PRETTY_PRINT));
+            $data = $twin->get_error_data();
+            WP_CLI::error($data ? (string) wp_json_encode($data, JSON_PRETTY_PRINT) : $twin->get_error_message());
 
             return; // error() exits; its stub does not say so.
         }
