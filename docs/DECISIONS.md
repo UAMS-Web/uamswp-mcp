@@ -1,0 +1,57 @@
+# Decision log
+
+The canonical record of why the project is the way it is: the reasoning and the rejected alternatives behind decisions that have closed. It guards against silently reopening a settled decision.
+
+**Consult it before acting.** Before proposing a change, reopening a question or picking an approach, check here first. The path under consideration may already be a decided-and-recorded one, or an explicitly rejected one. If it is, follow the record, or make the case to revisit it.
+
+**When a decision closes, record the verdict in both places.** Capture the what, the why and the rejected alternatives here (the cross-ticket index) and in the GitHub issue's `## Decision` section (the per-ticket record), keeping the two consistent. Put the full reasoning in the relevant `docs/` companion when the decision touches a documented area. The issue tracker stays the system of record for a single ticket's status.
+
+## How to add an entry
+
+Entries run oldest first, one per closed decision, so a new entry is appended to the end of the file. Keep it terse; the companion or the issue carries the depth.
+
+Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactly one blank line above each heading. The check (`decision-log` skill) fails on a heading dated earlier than the one before it, and on a heading that sits directly under the previous line.
+
+```markdown
+## YYYY-MM-DD <short decision title> (<#issue or area>)
+
+**Decision.** <what was decided, in a sentence or two>
+
+**Why.** <the reasoning that settled it>
+
+**Rejected.** <the alternatives considered, and why each lost>
+
+**Companion.** <link to the docs/ companion or the GitHub issue holding the full reasoning>
+```
+
+---
+
+## 2026-11-14 Confirm #16 with a full local mutation run (#16)
+
+**Decision.** The confirmation that a full mutation pass completes is a full local run, recorded on #16, in place of a scheduled run on the default branch.
+
+**Why.** The repository was private and ran no remote CI, so no scheduled run could happen.
+
+**Rejected.** Waiting for the scheduled trigger of #8: it could not run without remote CI.
+
+**Companion.** #16. Superseded on 2026-12-07 (next entry).
+
+## 2026-12-07 Confirm #16 with a dispatched Linux run (#101)
+
+**Decision.** #16 records one `workflow_dispatch` run of `mutation.yml` over every class file with `covered_only` off. The chain's single-job timeout (180 minutes by default) becomes a criterion on #8, read from its first scheduled run.
+
+**Why.** The repository is public and its CI runs, so the premise of the 2026-11-14 ruling no longer held. A run on the target runner (Ubuntu) measures that machine; a local Windows run measures another, and #15 records a Windows run counting undetected mutants as killed. Per-file legs cannot show whether one chain job fits its limit, so that question stays with the schedule.
+
+**Rejected.** A full local run (the earlier ruling): wrong machine and platform. Waiting for #7 and #8 and reading the first scheduled run: weeks of delay for a question only the chain job's timeout needs.
+
+**Companion.** #101 (`## Decision`); the run is recorded on #16.
+
+## 2026-12-07 Move the clinical type table out of the abilities layer (#104)
+
+**Decision.** The type table and its helpers (`types`, `edge_fields`, `mirrored`, `rejected_fields`, `load_bearing_slugs`) move from `Abilities\Clinical` to a new `Services\Clinical_Types`, callers are updated with no wrappers left, and a rule that services do not use abilities is adopted (#109).
+
+**Why.** `Provider_Gate` and `Review_Queue` import `Abilities\Clinical`, which imports five services, so the layers depend on each other. The services use only the table and its helpers, so the cycle exists because the table sits in the abilities file.
+
+**Rejected.** Leaving it as an intended dependency: keeps the cycle and leaves no layering rule adoptable. Moving it into `Acf_Schema`: mixes a hand-written table into the class that reads live ACF groups, against the rule that schemas come from the live groups.
+
+**Companion.** #104 (`## Decision`); the move is #109.
