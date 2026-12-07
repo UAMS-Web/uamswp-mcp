@@ -104,7 +104,7 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 				'post_type' => 'provider',
 				'post'      => array( 'post_title' => 'Spy, Test' ),
 				'fields'    => array( 'physician_first_name' => 'Test', 'physician_last_name' => 'Spy' ),
-				'reject'    => \UAMSWP\MCP\Abilities\Clinical::rejected_fields( 'provider' ),
+				'reject'    => \UAMSWP\MCP\Services\Clinical_Types::rejected_fields( 'provider' ),
 				'dry_run'   => true,
 			)
 		);
@@ -129,13 +129,13 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 		wp_delete_post( $gone, true );
 		update_field( 'condition_physicians', array( $gone ), $cond );
 
-		$r = \UAMSWP\MCP\Abilities\Clinical::link_content( array( 'from' => $cond, 'from_type' => 'condition', 'to' => $provider, 'to_type' => 'provider', 'dry_run' => true ) );
+		$r = \UAMSWP\MCP\Services\Clinical_Types::link_content( array( 'from' => $cond, 'from_type' => 'condition', 'to' => $provider, 'to_type' => 'provider', 'dry_run' => true ) );
 		$this->assertIsArray( $r, is_wp_error( $r ) ? $r->get_error_message() . ' ' . wp_json_encode( $r->get_error_data() ) : '' );
 		$this->assertSame( array( $gone ), $r['dropped_missing'] );
 		$this->assertSame( array( $provider ), $r['now_linked_to'] );
 		$this->assertTrue( $r['mirrored'], 'condition_physicians is two-way (ACF Extended)' );
-		$this->assertTrue( \UAMSWP\MCP\Abilities\Clinical::mirrored( array( 'name' => 'physician_locations' ) ) );
-		$this->assertFalse( \UAMSWP\MCP\Abilities\Clinical::mirrored( array( 'name' => 'something_else' ) ) );
+		$this->assertTrue( \UAMSWP\MCP\Services\Clinical_Types::mirrored( array( 'name' => 'physician_locations' ) ) );
+		$this->assertFalse( \UAMSWP\MCP\Services\Clinical_Types::mirrored( array( 'name' => 'something_else' ) ) );
 	}
 
 	/**
@@ -176,7 +176,7 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 		$this->assertFalse( $link->check_permissions( array( 'from' => 1, 'from_type' => 'condition', 'to' => 2, 'to_type' => 'provider' ) ) );
 		$own  = self::factory()->post->create( array( 'post_type' => 'provider', 'post_title' => 'Own, Provider', 'post_status' => 'draft', 'post_author' => $doc ) );
 		$cond = self::factory()->post->create( array( 'post_type' => 'condition', 'post_title' => 'Link Test Condition', 'post_status' => 'publish' ) );
-		$ok   = \UAMSWP\MCP\Abilities\Clinical::link_content( array( 'from' => $own, 'from_type' => 'provider', 'to' => $cond, 'to_type' => 'condition', 'dry_run' => true ) );
+		$ok   = \UAMSWP\MCP\Services\Clinical_Types::link_content( array( 'from' => $own, 'from_type' => 'provider', 'to' => $cond, 'to_type' => 'condition', 'dry_run' => true ) );
 		// The bare test draft fails required-field validation, as any edit of it would; what
 		// matters here is that the permission check let it through.
 		$this->assertNotSame( 'uamswp_forbidden', is_wp_error( $ok ) ? $ok->get_error_code() : '' );
@@ -209,7 +209,7 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 				$this->markTestSkipped( 'This Find-a-Doc does not enforce provider ownership: a provider editor may edit a provider someone else owns, in wp-admin too, so link-content has nothing to refuse.' );
 			}
 			$cond = self::factory()->post->create( array( 'post_type' => 'condition', 'post_title' => 'Link Test Condition', 'post_status' => 'publish' ) );
-			$no   = \UAMSWP\MCP\Abilities\Clinical::link_content( array( 'from' => $other, 'from_type' => 'provider', 'to' => $cond, 'to_type' => 'condition', 'dry_run' => true ) );
+			$no   = \UAMSWP\MCP\Services\Clinical_Types::link_content( array( 'from' => $other, 'from_type' => 'provider', 'to' => $cond, 'to_type' => 'condition', 'dry_run' => true ) );
 			$this->assertWPError( $no );
 			$this->assertSame( 'uamswp_forbidden', $no->get_error_code() );
 		} finally {

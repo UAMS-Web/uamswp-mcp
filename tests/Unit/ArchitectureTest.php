@@ -83,3 +83,13 @@ it('has a strict-types rule that fires when it is turned around', function (stri
     expect(fn () => expect($namespace)->not->toUseStrictTypes())
         ->toThrow(AssertionFailedError::class);
 })->with(['includes/' => 'UAMSWP\\MCP', 'admin/' => 'UAMSWP\\MCP\\Admin']);
+
+arch('no service depends on an ability')
+    ->expect('UAMSWP\MCP\Services')
+    ->not->toUse('UAMSWP\MCP\Abilities');
+
+it('has a layering rule that fires when the dependency runs the other way', function (): void {
+    // The abilities do use the services, so the same rule turned onto them must fail.
+    expect(fn () => expect('UAMSWP\MCP\Abilities')->not->toUse('UAMSWP\MCP\Services'))
+        ->toThrow(AssertionFailedError::class);
+});

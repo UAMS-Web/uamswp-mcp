@@ -56,7 +56,7 @@ Derived and rejected: provider `physician_full_name`, `physician_asp_filter`, `p
 
 Warnings: location `location_alert_*`, `location_closing`, `location_modified_hours`, `location_hidden` are accepted but flagged.
 
-`link-content`: `{from, from_type, to, to_type, action: add|remove}`. Edge table in `Abilities\Clinical::edge_fields()`. Response says whether Find-a-Doc mirrors the edge (`physician_locations`, `physician_expertise`, `location_expertise`, `expertise_associated`) or the caller must link the reverse side too.
+`link-content`: `{from, from_type, to, to_type, action: add|remove}`. Edge table in `Services\Clinical_Types::edge_fields()`. Response says whether Find-a-Doc mirrors the edge (`physician_locations`, `physician_expertise`, `location_expertise`, `expertise_associated`) or the caller must link the reverse side too.
 
 ## uamswp-people (People Showcase detected)
 

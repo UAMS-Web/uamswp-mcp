@@ -17,7 +17,6 @@ declare(strict_types=1);
 
 namespace UAMSWP\MCP\Services;
 
-use UAMSWP\MCP\Abilities\Clinical;
 use WP_Error;
 
 defined('ABSPATH') || exit;
@@ -89,7 +88,7 @@ final class Review_Queue
     }
 
     /**
-     * Write tools that take relationship fields. A mirrored field (Clinical::mirrored()) writes
+     * Write tools that take relationship fields. A mirrored field (Clinical_Types::mirrored()) writes
      * the other side of each link into the linked record on save, whatever the status of the
      * record being saved, so creating or updating a draft can change a published record.
      */
@@ -157,7 +156,7 @@ final class Review_Queue
      * does not resolve is left to the writer to report.
      *
      * Without ACF loaded there are no field definitions, and Find-a-Doc's two synced fields are
-     * known to Clinical::mirrored() by name alone; their linked types come from the edge table.
+     * known to Clinical_Types::mirrored() by name alone; their linked types come from the edge table.
      *
      * @param  array<mixed>  $input
      * @return int[]
@@ -171,14 +170,14 @@ final class Review_Queue
         }
 
         $defs = Acf_Schema::fields_for(['post_type' => $type]);
-        $edges = Clinical::edge_fields()[$type] ?? [];
+        $edges = Clinical_Types::edge_fields()[$type] ?? [];
         $post_id = Value::int($input['post_id'] ?? 0);
         $resolver = new Reference_Resolver;
         $ids = [];
         foreach ($fields as $name => $value) {
             $name = (string) $name;
             $def = $defs[$name] ?? ['name' => $name];
-            if (! Clinical::mirrored($def)) {
+            if (! Clinical_Types::mirrored($def)) {
                 continue;
             }
 
@@ -207,7 +206,7 @@ final class Review_Queue
     private static function clinical_type(string $short): ?string
     {
         $target = (string) preg_replace('/^(create|update)-/', '', $short);
-        foreach (array_keys(Clinical::types()) as $type) {
+        foreach (array_keys(Clinical_Types::types()) as $type) {
             if (str_replace('_', '-', (string) $type) === $target) {
                 return (string) $type;
             }

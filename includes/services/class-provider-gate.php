@@ -12,7 +12,6 @@ declare(strict_types=1);
 
 namespace UAMSWP\MCP\Services;
 
-use UAMSWP\MCP\Abilities\Clinical;
 use WP_Error;
 
 defined('ABSPATH') || exit;
@@ -40,7 +39,7 @@ final class Provider_Gate
     public function build_input(int $ref): array
     {
         $defs = Acf_Schema::fields_for(['post_type' => 'provider']);
-        $reject = Clinical::rejected_fields('provider');
+        $reject = Clinical_Types::rejected_fields('provider');
         $input = [];
         $skipped = [];
         $raw = [];
@@ -128,8 +127,8 @@ final class Provider_Gate
                 'post_id' => 0,
                 'post' => $row,
                 'fields' => $input,
-                'reject' => Clinical::rejected_fields('provider'),
-                'always_post' => Clinical::types()['provider']['form_posts'] ?? [],
+                'reject' => Clinical_Types::rejected_fields('provider'),
+                'always_post' => Clinical_Types::types()['provider']['form_posts'] ?? [],
             ]
         );
         if (is_wp_error($result)) {
@@ -260,9 +259,9 @@ final class Provider_Gate
     {
         $post = get_post($ref);
         $defs = Acf_Schema::fields_for(['post_type' => 'provider']);
-        $reject = Clinical::rejected_fields('provider');
+        $reject = Clinical_Types::rejected_fields('provider');
         $notes = [];
-        $derived = Clinical::types()['provider']['derived'] ?? [];
+        $derived = Clinical_Types::types()['provider']['derived'] ?? [];
         $deprecated = array_values(array_diff($reject, $derived));
         if ($deprecated !== []) {
             $notes[] = 'Not compared (deprecated, not writable): '.implode(', ', $deprecated).'.';
