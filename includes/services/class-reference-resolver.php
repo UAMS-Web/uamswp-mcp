@@ -49,6 +49,9 @@ final class Reference_Resolver
             ]
         );
         $cands = [];
+        // get_terms() returns a WP_Error only for a taxonomy that is not registered, which this
+        // method refuses above; with these arguments it returns an array, so the cast changes nothing.
+        // @pest-mutate-ignore: RemoveArrayCast
         foreach ((array) $matches as $m) {
             $cands[] = [
                 'id' => Value::property($m, 'term_id'),

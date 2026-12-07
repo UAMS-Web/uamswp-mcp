@@ -13,6 +13,9 @@ defined('ABSPATH') || exit;
 
 final class Media
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; MediaTest pins the limit at exactly 20 MB and one byte over it.
+    // @pest-mutate-ignore: IncrementInteger, DecrementInteger
     const MAX_BYTES = 20971520; // 20 MB
 
     /**

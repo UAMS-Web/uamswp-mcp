@@ -23,6 +23,9 @@ defined('ABSPATH') || exit;
 
 final class Brand_Org
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; BrandOrgTest pins both keys.
+    // @pest-mutate-ignore: RemoveArrayItem
     const FIELDS = ['field_physician_brand_tab', 'field_physician_brandorg'];
 
     public static function hooks(): void
