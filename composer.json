@@ -46,7 +46,7 @@
             "@test:integration"
         ],
         "test:unit": "pest",
-        "test:integration": "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=.",
+        "test:integration": "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml",
         "refactor": "rector",
         "refactor:sweep": "rector --clear-cache --config=rector-sweep.php",
         "test:refactor": "rector --dry-run",

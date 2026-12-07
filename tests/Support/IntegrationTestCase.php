@@ -43,12 +43,13 @@ abstract class IntegrationTestCase extends WP_UnitTestCase
      * under either runner, so a mutant whose only symptom is a notice is still killed. A notice
      * silenced with `@` is left to the previous handler. Silencing is read as PHPUnit's own
      * handler reads it: PHPUnit lowers error_reporting() for the whole test, so the notice bit
-     * alone cannot tell; `@` leaves only levels that cannot be silenced.
+     * alone cannot tell; `@` leaves only levels that cannot be silenced. It is installed in
+     * PHPUnit's setUp() before core's set_up() runs, and removed in a finally after core's
+     * tear_down(), so it spans every set_up() and tear_down() and a notice in one cannot leave
+     * it installed.
      */
-    public function set_up(): void
+    protected function setUp(): void
     {
-        parent::set_up();
-
         $insuppressible = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
         $previous = null;
         $previous = set_error_handler(
@@ -61,16 +62,20 @@ abstract class IntegrationTestCase extends WP_UnitTestCase
                 return is_callable($previous) ? (bool) $previous($errno, $message, $file, $line) : false;
             }
         );
+
+        parent::setUp();
     }
 
     /**
-     * Remove the handler set_up() installed.
+     * Remove the handler setUp() installed, even when a teardown step throws.
      */
-    public function tear_down(): void
+    protected function tearDown(): void
     {
-        restore_error_handler();
-
-        parent::tear_down();
+        try {
+            parent::tearDown();
+        } finally {
+            restore_error_handler();
+        }
     }
 
     /**

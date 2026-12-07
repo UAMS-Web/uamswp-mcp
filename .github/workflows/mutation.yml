@@ -7,7 +7,7 @@
 #
 #   Unit         `pest <every Unit test file> --mutate --path=<file> --no-cache`, Pest 5 from the root.
 #   Integration  `tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml
-#                --test-directory=. --mutate --path=<file> --no-cache`, Pest 3.8,
+#                --mutate --path=<file> --no-cache`, Pest 3.8,
 #                against a WordPress test site with the MCP Adapter installed.
 #                ACF PRO, Find-a-Doc, People Showcase, MinervaKB and the theme are not fetched yet
 #                (#129), so the tests that need them skip.
@@ -156,7 +156,6 @@ jobs:
           php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php
           --vendor-dir=tests/Integration/vendor
           --arg=--configuration=tests/Integration/phpunit.xml
-          --arg=--test-directory=.
       - name: Mutate (Unit)
         env:
           SOURCE: ${{ matrix.source }}
@@ -174,7 +173,7 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           rc=0
-          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
+          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
           echo "integration pest exit status $rc" | tee -a mutate.status
           cat mutate-integration.log
       - name: Prove both trees give each mutant the same ID
