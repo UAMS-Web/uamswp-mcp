@@ -1,0 +1,134 @@
+# cspell:ignore pcov pestphp shivammathur
+# Mutation run on Linux (#15). It measures; it does not gate a merge.
+#
+# Dispatch it from the Actions tab or `gh workflow run mutation.yml`. One leg per shipped class file
+# (includes/ and admin/), each running `pest <every Unit test file> --mutate --path=<file> --no-cache`
+# on ubuntu-latest, PHP 8.4, PCOV. A leg fails when its run left a mutant untested or surviving, or
+# created none, so a red leg is a finding and a green one is a class with no unexplained survivor.
+#
+# Why the test files are named: this repository's Unit bootstrap loads Patchwork. A mutant child that
+# is not handed test files scans tests/Unit, dies in Patchwork's stream wrapper, and Pest scores the
+# dead child as a kill. Naming every file avoids the scan, and the instrument probe below fails the
+# leg when a child cannot be launched at all (.claude/skills/pcov-setup/).
+#
+# Inputs:
+#   sources       Space-separated source files to run, instead of every class file.
+#   covered_only  Pass --covered-only (default). The earlier closure record for this plugin used it;
+#                 a closing measurement runs without it, which also mutates lines no test executes.
+#
+# A pull request that changes this file runs one small class as a smoke test of the workflow itself.
+name: Mutation
+on:
+  workflow_dispatch:
+    inputs:
+      sources:
+        description: 'Space-separated source files (default: every class file under includes/ and admin/)'
+        required: false
+        default: ''
+      covered_only:
+        description: 'Pass --covered-only, as the earlier closure record did'
+        type: boolean
+        default: true
+  pull_request:
+    paths:
+      - .github/workflows/mutation.yml
+permissions:
+  contents: read
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    outputs:
+      sources: ${{ steps.list.outputs.sources }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: list
+        env:
+          EVENT: ${{ github.event_name }}
+          REQUESTED: ${{ inputs.sources }}
+        run: |
+          set -eu
+          files=$(find includes admin -name 'class-*.php' | sort)
+          if [ -n "$REQUESTED" ]; then
+            files=$REQUESTED
+          fi
+          if [ "$EVENT" = "pull_request" ]; then
+            files=includes/services/class-value.php
+          fi
+          for f in $files; do
+            case "$f" in
+              *[!A-Za-z0-9_./-]*) echo "::error::refusing the path $f"; exit 1 ;;
+            esac
+            test -f "$f" || { echo "::error::no such file: $f"; exit 1; }
+          done
+          json=$(printf '%s\n' $files | jq -R . | jq -sc .)
+          echo "legs: $(printf '%s\n' $files | wc -l)"
+          echo "sources=$json" >> "$GITHUB_OUTPUT"
+  mutate:
+    needs: list
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        source: ${{ fromJSON(needs.list.outputs.sources) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          tools: composer
+          coverage: pcov
+          ini-values: pcov.directory=${{ github.workspace }}
+      - run: composer install --no-interaction --prefer-dist
+      - name: Record the platform and tool revisions
+        run: |
+          {
+            echo "### ${{ matrix.source }}"
+            echo
+            echo '```'
+            echo "commit $GITHUB_SHA"
+            echo "platform $(uname -sr) / $(. /etc/os-release && echo "$PRETTY_NAME")"
+            php -v | head -1
+            php -r 'echo "pcov ", phpversion("pcov"), "\n";'
+            php -r '$l = json_decode(file_get_contents("composer.lock"), true); foreach (array_merge($l["packages"], $l["packages-dev"]) as $p) { if (in_array($p["name"], ["pestphp/pest", "pestphp/pest-plugin-mutate"], true)) { echo $p["name"], " ", $p["version"], " ", $p["source"]["reference"], "\n"; } }'
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Prove a mutant child can be launched
+        run: |
+          args=""
+          for t in tests/Unit/*Test.php; do args="$args --arg=$t"; done
+          # The test paths hold no spaces, so the unquoted expansion splits them correctly.
+          php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php $args
+      - name: Mutate
+        env:
+          SOURCE: ${{ matrix.source }}
+          COVERED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.covered_only || github.event_name == 'pull_request' }}
+        run: |
+          flags=""
+          if [ "$COVERED_ONLY" = "true" ]; then flags="--covered-only"; fi
+          tests=$(ls tests/Unit/*Test.php | tr '\n' ' ')
+          rc=0
+          vendor/bin/pest $tests --mutate $flags --path="$SOURCE" --no-cache > mutate.log 2>&1 || rc=$?
+          echo "pest exit status $rc" | tee mutate.status
+          cat mutate.log
+      - name: Read the run
+        run: |
+          rc=0
+          php .claude/skills/pest-testing/scripts/check-mutation-run.php mutate.log > check.log 2>&1 || rc=$?
+          cat check.log
+          {
+            echo '```'
+            cat mutate.status
+            sed 's/\x1b\[[0-9;]*m//g' mutate.log | grep -E 'Mutations for|Mutations:|Score:|Duration:|Tests:' || true
+            echo "guard exit status $rc"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutate-${{ strategy.job-index }}
+          path: |
+            mutate.log
+            mutate.status
+            check.log
