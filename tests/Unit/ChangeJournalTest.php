@@ -84,12 +84,15 @@ function journal_test_db(array $posts = [], array $meta = [], array $tables = []
 /** Stand-ins for the calls restore() makes after writing, each logged to $GLOBALS['journal_log']. */
 function journal_test_after_write(): void
 {
-    foreach (['clean_post_cache', 'wp_cache_delete', 'acf_flush_value_cache', 'relevanssi_index_doc', 'wp_set_object_terms'] as $fn) {
+    require_once dirname(__DIR__).'/Support/RelevanssiStandIn.php';
+    require_once dirname(__DIR__).'/Support/AcfFlushStandIn.php';
+    $GLOBALS['relevanssi_stand_in_indexed'] = [];
+    $GLOBALS['acf_flush_stand_in_flushed'] = [];
+    foreach (['clean_post_cache', 'wp_cache_delete', 'wp_set_object_terms'] as $fn) {
         Functions\when($fn)->alias(static function (mixed ...$args) use ($fn): void {
             $GLOBALS['journal_log'][] = [$fn, ...$args];
         });
     }
-    Functions\when('relevanssi_get_custom_fields')->justReturn(['field_a']);
     Functions\when('taxonomy_exists')->alias(static fn ($tax): bool => in_array($tax, ['category', 'single'], true));
     Functions\when('FWP')->justReturn(null);
 }
@@ -103,13 +106,13 @@ describe('defaults and hooks', function (): void {
 
         Functions\when('clean_post_cache')->justReturn(null);
         Functions\when('wp_cache_delete')->justReturn(true);
-        Functions\when('relevanssi_index_doc')->alias(static function (mixed ...$args): void {
-            $GLOBALS['journal_log'][] = ['relevanssi_index_doc', ...$args];
-        });
+        Functions\when('FWP')->justReturn(null);
+        require_once dirname(__DIR__).'/Support/RelevanssiIndexDocStandIn.php';
+        $GLOBALS['relevanssi_stand_in_indexed'] = [];
 
         Change_Journal::restore(41, ['post' => ['ID' => 41, 'post_title' => 'T'], 'meta' => [], 'terms' => [], 'tables' => []]);
 
-        expect($GLOBALS['journal_log'])->toBe([]);
+        expect($GLOBALS['relevanssi_stand_in_indexed'])->toBe([]);
     });
 
     it('is not listening until it is started', function (): void {
@@ -366,10 +369,9 @@ describe('restore', function (): void {
             ['wp_set_object_terms', 41, [5], 'single'],
             ['clean_post_cache', 41],
             ['wp_cache_delete', 41, 'post_meta'],
-            ['acf_flush_value_cache', 41],
-            ['relevanssi_index_doc', 41, true, ['field_a'], true],
             ['index', 41],
-        ]);
+        ])->and($GLOBALS['acf_flush_stand_in_flushed'])->toBe([41])
+            ->and($GLOBALS['relevanssi_stand_in_indexed'])->toBe([['post' => 41, 'remove_first' => true, 'custom_fields' => ['zz_stand_in_field'], 'bypass_global_post' => true]]);
     });
 
     it('does nothing for a snapshot of a post that was not there', function (): void {
@@ -387,7 +389,8 @@ describe('restore', function (): void {
     it('reads terms and tables that are one value as a list of one, which names nothing', function (): void {
         Change_Journal::restore(41, ['post' => ['post_title' => 'T'], 'meta' => [], 'terms' => 'category', 'tables' => 'wp_uamswp_physicians']);
 
-        expect(array_column($GLOBALS['journal_log'], 0))->toBe(['clean_post_cache', 'wp_cache_delete', 'acf_flush_value_cache', 'relevanssi_index_doc'])
+        expect(array_column($GLOBALS['journal_log'], 0))->toBe(['clean_post_cache', 'wp_cache_delete'])
+            ->and($GLOBALS['relevanssi_stand_in_indexed'])->toHaveCount(1)
             ->and(array_column($this->db->calls, 0))->toBe(['update', 'delete', 'get_var', 'get_var']);
     });
 
