@@ -94,7 +94,11 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Prove a mutant child can be launched
-        run: php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php
+        run: |
+          args=""
+          for t in tests/Unit/*Test.php; do args="$args --arg=$t"; done
+          # The test paths hold no spaces, so the unquoted expansion splits them correctly.
+          php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php $args
       - name: Mutate
         env:
           SOURCE: ${{ matrix.source }}
