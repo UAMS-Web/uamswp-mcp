@@ -103,6 +103,8 @@ final class Clinical_Types
      */
     public static function mirrored(array $field): bool
     {
+        // The default only has to be a string that is not one of the two names, so replacing '' with another string changes nothing.
+        // @pest-mutate-ignore: EmptyStringToNotEmpty
         if (in_array($field['name'] ?? '', ['physician_locations', 'expertise_associated'], true)) {
             return true;
         }

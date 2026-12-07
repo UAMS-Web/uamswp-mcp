@@ -117,10 +117,76 @@ it('adds the fields under a Deprecated tab to the rejected list, once each', fun
     Functions\when('acf_get_fields')->justReturn([
         ['type' => 'text', 'name' => 'kept', 'label' => 'Kept'],
         ['type' => 'tab', 'name' => '', 'label' => 'Deprecated fields'],
+        ['type' => 'text', 'name' => 'physician_full_name', 'label' => 'Duplicate of a derived field'],
         ['type' => 'text', 'name' => 'old_name', 'label' => 'Old'],
-        ['type' => 'text', 'name' => 'physician_region', 'label' => 'Duplicate of a derived field'],
     ]);
 
+    // array_unique() leaves a hole at key 4; the list must come back re-indexed.
     expect(Clinical_Types::rejected_fields('provider'))
         ->toBe(['physician_full_name', 'physician_asp_filter', 'physician_region', 'physician_portal', 'old_name']);
+});
+
+it('holds exactly these slugs, form posts and warnings per type', function (): void {
+    $pick = static fn (array $cfg): array => array_intersect_key($cfg, array_flip(['slugs', 'form_posts', 'warn', 'no_parent']));
+
+    expect(array_map($pick, Clinical_Types::types()))->toBe([
+        'provider' => [
+            'form_posts' => [
+                'physician_first_name', 'physician_middle_name', 'physician_last_name', 'physician_pedigree',
+                'physician_degree', 'physician_expertise', 'physician_conditions_cpt', 'physician_treatments_cpt',
+                'physician_locations',
+            ],
+            'slugs' => ['portal' => ['uams-mychart', 'ach-mychart', 'baptist-health-mychart'], 'language' => ['english']],
+        ],
+        'location' => [
+            'slugs' => [
+                'region' => ['central', 'northeast', 'northwest', 'southeast', 'southwest'],
+                'portal' => ['uams-mychart'],
+            ],
+            'no_parent' => true,
+            'warn' => [
+                'location_alert_modification', 'location_alert_heading', 'location_alert_body',
+                'location_closing', 'location_modified_hours', 'location_hidden',
+            ],
+        ],
+        'expertise' => ['slugs' => []],
+        'condition' => ['slugs' => []],
+        'treatment' => ['slugs' => []],
+        'clinical-resource' => ['slugs' => []],
+    ]);
+});
+
+it('holds exactly this edge table', function (): void {
+    expect(Clinical_Types::edge_fields())->toBe([
+        'provider' => [
+            'location' => 'physician_locations', 'expertise' => 'physician_expertise',
+            'condition' => 'physician_conditions_cpt', 'treatment' => 'physician_treatments_cpt',
+            'clinical-resource' => 'physician_clinical_resources',
+        ],
+        'location' => [
+            'provider' => 'physician_locations', 'expertise' => 'location_expertise',
+            'condition' => 'location_conditions_cpt', 'treatment' => 'location_treatments_cpt',
+            'clinical-resource' => 'location_clinical_resources',
+        ],
+        'expertise' => [
+            'provider' => 'physician_expertise', 'location' => 'location_expertise',
+            'expertise' => 'expertise_associated', 'condition' => 'expertise_conditions_cpt',
+            'treatment' => 'expertise_treatments_cpt', 'clinical-resource' => 'expertise_clinical_resources',
+        ],
+        'condition' => [
+            'treatment' => 'condition_treatments', 'expertise' => 'condition_expertise',
+            'location' => 'condition_locations', 'provider' => 'condition_physicians',
+            'clinical-resource' => 'condition_clinical_resources',
+        ],
+        'treatment' => [
+            'condition' => 'treatment_conditions', 'expertise' => 'treatment_procedure_expertise',
+            'location' => 'treatment_procedure_locations', 'provider' => 'treatment_procedure_physicians',
+            'clinical-resource' => 'treatment_procedure_clinical_resources',
+        ],
+        'clinical-resource' => [
+            'provider' => 'clinical_resource_providers', 'location' => 'clinical_resource_locations',
+            'expertise' => 'clinical_resource_aoe', 'condition' => 'clinical_resource_conditions',
+            'treatment' => 'clinical_resource_treatments', 'clinical-resource' => 'clinical_resource_related',
+        ],
+    ]);
 });
