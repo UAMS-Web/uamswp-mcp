@@ -55,3 +55,13 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** Leaving it as an intended dependency: keeps the cycle and leaves no layering rule adoptable. Moving it into `Acf_Schema`: mixes a hand-written table into the class that reads live ACF groups, against the rule that schemas come from the live groups.
 
 **Companion.** #104 (`## Decision`); the move is #109.
+
+## 2026-12-07 Run the Integration suite under mutation with the companions in CI (#123)
+
+**Decision.** The Integration suite counts toward the mutation bar through a Pest runner (PHPUnit 11 or 12) installed in `tests/Integration` (#128), and ACF PRO, Find-a-Doc, People Showcase, MinervaKB and the uams-2020 theme are fetched into the CI test site (#129). A mutant only an Integration test can kill is not killed with mocks.
+
+**Why.** The shared `wordpress-integration` environment runs the suite, but no runner `--mutate` can drive it exists there: `tests/Integration` is PHPUnit 9.6 without Pest, and the root's PHPUnit 13 cannot load `wp-phpunit`. Without the companions the suite reaches at most 642 of the six Integration-heavy classes' 2041 Unit-uncovered mutants (none of `Clinical` or `Acf_Writer`); with them, 1815. Only this arm measures those classes on the same Linux run as every other class.
+
+**Rejected.** The runner without the companions: `Clinical`, `Acf_Writer` and `Provider_Gate` stay unmeasurable. Mutating those classes locally on Windows: a different instrument from every other slice, which the proven caller patches for mutant children. Killing the mutants with mocked Unit tests: pins the mock, not the behavior.
+
+**Companion.** #123 (`## Decision` and the measurement record).
