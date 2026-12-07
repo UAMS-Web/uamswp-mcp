@@ -31,6 +31,9 @@ final class RecordingWpdb
     /** @var list<mixed> what get_results() answers, in order */
     public array $results = [];
 
+    /** @var ?Closure(string, mixed): mixed answers every read from the method and query, in place of the queues */
+    public ?Closure $answer = null;
+
     public function prepare(string $query, mixed ...$args): string
     {
         $i = 0;
@@ -55,21 +58,21 @@ final class RecordingWpdb
     {
         $this->calls[] = ['get_var', $query];
 
-        return array_shift($this->vars);
+        return $this->answer ? ($this->answer)('get_var', $query) : array_shift($this->vars);
     }
 
     public function get_row(mixed $query, mixed $output = null): mixed
     {
         $this->calls[] = ['get_row', $query, $output];
 
-        return array_shift($this->rows);
+        return $this->answer ? ($this->answer)('get_row', $query) : array_shift($this->rows);
     }
 
     public function get_results(mixed $query, mixed $output = null): mixed
     {
         $this->calls[] = ['get_results', $query, $output];
 
-        return array_shift($this->results);
+        return $this->answer ? ($this->answer)('get_results', $query) : array_shift($this->results);
     }
 
     public function query(mixed $query): int

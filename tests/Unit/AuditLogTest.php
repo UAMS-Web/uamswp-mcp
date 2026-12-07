@@ -252,8 +252,8 @@ describe('record', function (): void {
             ], ['id' => 12]],
         ])->and($this->meta)->toBe([]);
     })->with([
-        'rounded down' => [0.0014, 1],
-        'rounded up' => [0.0016, 2],
+        'rounded down' => [1.0004, 1000],
+        'rounded up' => [1.0006, 1001],
     ]);
 
     it('writes a new row when there is no attempt row, and marks the post', function (float $seconds, int $ms): void {
@@ -278,8 +278,8 @@ describe('record', function (): void {
             ->and($marker['ability'])->toBe('uamswp/update-page')
             ->and(abs($marker['time'] - time()))->toBeLessThanOrEqual(2);
     })->with([
-        'rounded down' => [0.0014, 1],
-        'rounded up' => [0.0016, 2],
+        'rounded down' => [1.0004, 1000],
+        'rounded up' => [1.0006, 1001],
     ]);
 
     it('names the outcome', function (mixed $result, array $input, string $outcome): void {
@@ -287,7 +287,8 @@ describe('record', function (): void {
 
         Audit_Log::record('uamswp/get-content', $input, $result, 0.0);
 
-        expect($this->db->of('insert')[0][2]['outcome'])->toBe($outcome);
+        expect($this->db->of('insert')[0][2]['outcome'])->toBe($outcome)
+            ->and($this->db->of('insert')[0][2]['message'])->toBe($result instanceof WP_Error ? 'Bad.' : '');
     })->with([
         'an error' => [new WP_Error('uamswp_bad', 'Bad.'), [], 'error'],
         'held for review' => [['held_for_review' => true], ['dry_run' => true], 'held'],

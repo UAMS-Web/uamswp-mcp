@@ -96,7 +96,7 @@ final class Change_Journal
         self::$active = false;
         $after = [];
         foreach (array_merge(array_keys(self::$before), self::$created) as $id) {
-            $after[(int) $id] = self::fingerprint((int) $id);
+            $after[$id] = self::fingerprint($id);
         }
 
         $out = [
@@ -120,7 +120,7 @@ final class Change_Journal
      */
     public static function on_meta($check, $object_id)
     {
-        self::touch((int) $object_id);
+        self::touch($object_id);
 
         return $check;
     }
@@ -146,7 +146,7 @@ final class Change_Journal
     public static function on_acf($check, $value, $post_id)
     {
         if (is_numeric($post_id)) {
-            self::touch((int) $post_id);
+            self::touch($post_id);
         }
 
         return $check;
@@ -159,9 +159,10 @@ final class Change_Journal
      */
     public static function on_insert($post_id, $post = null, $update = false): void
     {
+        $post_id = (int) $post_id;
         // Revisions are WordPress's own history of the change; undo leaves them.
-        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type((int) $post_id), ['revision', 'customize_changeset'], true)) {
-            self::$created[] = (int) $post_id;
+        if (self::$active && ! $update && ! isset(self::$before[$post_id]) && ! in_array(get_post_type($post_id), ['revision', 'customize_changeset'], true)) {
+            self::$created[] = $post_id;
         }
     }
 
