@@ -192,7 +192,6 @@ final class KbTest extends IntegrationTestCase {
 
 	/**
 	 * An unknown topic or related article is refused before anything is saved (#54).
-	 *
 	 */
 	#[DataProvider('unknown_references')]
 	public function test_an_unknown_topic_or_related_article_creates_nothing( array $in, string $code ): void {

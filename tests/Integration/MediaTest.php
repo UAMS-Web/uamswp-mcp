@@ -182,7 +182,6 @@ final class MediaTest extends IntegrationTestCase {
 	}
 
 	/**
-	 *
 	 * @param array<string, mixed> $args
 	 */
 	#[DataProvider('missing_alt')]

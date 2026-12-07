@@ -20,4 +20,4 @@ else
     "$PHP" vendor/bin/pest
 fi
 echo "Integration suite: WordPress $(sed -n "s/^[$]wp_version = '\(.*\)';/\1/p" "$WP_TESTS_ABSPATH/wp-includes/version.php" 2>/dev/null || true) at $WP_TESTS_ABSPATH"
-"$PHP" -d memory_limit=2G tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=tests/Integration "$@"
+"$PHP" -d memory_limit=2G tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. "$@"

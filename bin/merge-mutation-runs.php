@@ -12,8 +12,11 @@
  * That intersection is matched by mutant ID. Both plugin versions in use (pest-plugin-mutate
  * 5.0.2 and 3.0.5) compute the ID as xxh3(real path . mutator class . mutated source); measured
  * on #128, they generate the same 2658 IDs for the six Integration-heavy classes and
- * class-value.php. The two runs must therefore come from one checkout, and each run must report
- * the same number of mutants, or this script refuses to merge.
+ * class-value.php. The mutated source is printed by each tree's own nikic/php-parser, so the IDs
+ * agree only while the two printers do: mutation.yml compares the full ID lists from
+ * bin/mutation-ids.php under both trees before it runs this script. The two runs must also come
+ * from one checkout, and each run must report the same number of mutants, or this script
+ * refuses to merge.
  *
  * Pest prints an ID only for an untested or uncovered mutant. A timed-out or pending mutant
  * carries none, so it cannot be matched against the other run. It cannot matter when the other

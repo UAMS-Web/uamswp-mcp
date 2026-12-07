@@ -7,14 +7,17 @@
 #
 #   Unit         `pest <every Unit test file> --mutate --path=<file> --no-cache`, Pest 5 from the root.
 #   Integration  `tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml
-#                --test-directory=tests/Integration --mutate --path=<file> --no-cache`, Pest 3.8,
+#                --test-directory=. --mutate --path=<file> --no-cache`, Pest 3.8,
 #                against a WordPress test site with the MCP Adapter installed.
 #                ACF PRO, Find-a-Doc, People Showcase, MinervaKB and the theme are not fetched yet
 #                (#129), so the tests that need them skip.
 #
 # bin/merge-mutation-runs.php merges the two runs by mutant ID: a mutant survives when both runs
-# report it untested or uncovered. A leg fails when one survives both, when a timed-out or pending
-# mutant may have escaped both, or when the runs cannot be merged (no mutants, or different counts).
+# report it untested or uncovered. The ID hashes the mutated source as each tree's own
+# nikic/php-parser prints it, so before merging, the leg compares the full ID lists both trees
+# generate for the file (bin/mutation-ids.php) and fails if they differ. A leg also fails when a
+# mutant survives both runs, when a timed-out or pending mutant may have escaped both, or when the
+# runs cannot be merged (no mutants, or different counts).
 # A red leg is a finding; a green one is a class with no unexplained survivor.
 #
 # Why the Unit test files are named: this repository's Unit bootstrap loads Patchwork. A mutant
@@ -45,6 +48,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/mutation.yml
+      - bin/mutation-ids.php
       - bin/merge-mutation-runs.php
 permissions:
   contents: read
@@ -135,7 +139,7 @@ jobs:
             php -r 'echo "pcov ", phpversion("pcov"), "\n";'
             for lock in composer.lock tests/Integration/composer.lock; do
               if [ "$lock" = composer.lock ] || [ "$INTEGRATION" = true ]; then
-                php -r '$l = json_decode(file_get_contents($argv[1]), true); foreach (array_merge($l["packages"], $l["packages-dev"]) as $p) { if (in_array($p["name"], ["pestphp/pest", "pestphp/pest-plugin-mutate", "phpunit/phpunit", "wp-phpunit/wp-phpunit"], true)) { echo $argv[1], ": ", $p["name"], " ", $p["version"], " ", $p["source"]["reference"], "\n"; } }' "$lock"
+                php -r '$l = json_decode(file_get_contents($argv[1]), true); foreach (array_merge($l["packages"], $l["packages-dev"]) as $p) { if (in_array($p["name"], ["pestphp/pest", "pestphp/pest-plugin-mutate", "phpunit/phpunit", "wp-phpunit/wp-phpunit", "nikic/php-parser"], true)) { echo $argv[1], ": ", $p["name"], " ", $p["version"], " ", $p["source"]["reference"], "\n"; } }' "$lock"
               fi
             done
             echo '```'
@@ -152,7 +156,7 @@ jobs:
           php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php
           --vendor-dir=tests/Integration/vendor
           --arg=--configuration=tests/Integration/phpunit.xml
-          --arg=--test-directory=tests/Integration
+          --arg=--test-directory=.
       - name: Mutate (Unit)
         env:
           SOURCE: ${{ matrix.source }}
@@ -170,9 +174,23 @@ jobs:
           SOURCE: ${{ matrix.source }}
         run: |
           rc=0
-          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=tests/Integration --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
+          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=. --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
           echo "integration pest exit status $rc" | tee -a mutate.status
           cat mutate-integration.log
+      - name: Prove both trees give each mutant the same ID
+        if: env.INTEGRATION == 'true'
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          set -eu
+          php bin/mutation-ids.php vendor/autoload.php "$SOURCE" > ids-unit.txt
+          php bin/mutation-ids.php tests/Integration/vendor/autoload.php "$SOURCE" > ids-integration.txt
+          echo "mutant IDs: $(wc -l < ids-unit.txt) from the root tree, $(wc -l < ids-integration.txt) from tests/Integration"
+          if ! cmp -s ids-unit.txt ids-integration.txt; then
+            echo "::error::the two trees generate different mutant IDs for $SOURCE; the runs cannot be merged by ID"
+            diff ids-unit.txt ids-integration.txt | head -20 || true
+            exit 1
+          fi
       - name: Read the run
         run: |
           rc=0
@@ -205,3 +223,5 @@ jobs:
             mutate-integration.log
             mutate.status
             check.log
+            ids-unit.txt
+            ids-integration.txt

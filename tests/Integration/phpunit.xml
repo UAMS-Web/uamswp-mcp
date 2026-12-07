@@ -5,6 +5,7 @@
          colors="true"
          failOnWarning="true"
          failOnRisky="true"
+         failOnNotice="true"
          beStrictAboutOutputDuringTests="true">
     <!--
         The Integration suite, on PHPUnit 11.5 under Pest 3.8 from this directory's own

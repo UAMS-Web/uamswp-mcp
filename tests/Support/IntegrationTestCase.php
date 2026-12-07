@@ -35,6 +35,45 @@ abstract class IntegrationTestCase extends WP_UnitTestCase
     }
 
     /**
+     * Make a PHP notice raised during a test an error, as PHPUnit 9 did.
+     *
+     * PHPUnit 9 converted notices to exceptions by default. PHPUnit 11 reports them instead, and
+     * fails the run on one only under failOnNotice, which phpunit.xml sets but Pest 3.8 does not
+     * read: its exit status ignores notices (#128). This handler restores the PHPUnit 9 behavior
+     * under either runner, so a mutant whose only symptom is a notice is still killed. A notice
+     * silenced with `@` is left to the previous handler. Silencing is read as PHPUnit's own
+     * handler reads it: PHPUnit lowers error_reporting() for the whole test, so the notice bit
+     * alone cannot tell; `@` leaves only levels that cannot be silenced.
+     */
+    public function set_up(): void
+    {
+        parent::set_up();
+
+        $insuppressible = E_ERROR | E_PARSE | E_CORE_ERROR | E_COMPILE_ERROR | E_USER_ERROR | E_RECOVERABLE_ERROR;
+        $previous = null;
+        $previous = set_error_handler(
+            static function (int $errno, string $message, string $file = '', int $line = 0) use (&$previous, $insuppressible): bool {
+                $silenced = (error_reporting() & ~$insuppressible) === 0;
+                if (($errno & (E_NOTICE | E_USER_NOTICE)) !== 0 && ! $silenced) {
+                    throw new \ErrorException($message, 0, $errno, $file, $line);
+                }
+
+                return is_callable($previous) ? (bool) $previous($errno, $message, $file, $line) : false;
+            }
+        );
+    }
+
+    /**
+     * Remove the handler set_up() installed.
+     */
+    public function tear_down(): void
+    {
+        restore_error_handler();
+
+        parent::tear_down();
+    }
+
+    /**
      * Wire the deprecation hooks without parsing docblock annotations.
      *
      * Core reads the expected-deprecation annotations here through
