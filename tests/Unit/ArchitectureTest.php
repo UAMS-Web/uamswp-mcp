@@ -10,9 +10,13 @@
  *
  * What a rule can and cannot see, probed the same way:
  * - The prefix shows arch() the 23 classes under includes/. The 3 classes in admin/ (namespace
- *   UAMSWP\MCP\Admin) stay invisible whether admin/ is added to the same prefix or registered
- *   as its own: ObjectsRepository::allByNamespace() returned 0 objects for it, and removing
- *   `final` from admin/class-settings.php left the finality rule green. No rule here covers admin/.
+ *   UAMSWP\MCP\Admin) need a prefix of their own, because a namespace resolves to a directory
+ *   under its prefix (UAMSWP\MCP\Admin would look in includes/Admin), and they must be loaded
+ *   first: arch() builds each object with `new ReflectionClass($name)`, which fails for a class
+ *   that is not loaded, and nothing loads the admin classes on demand (the plugin's autoloader
+ *   reads includes/ only; Plugin::boot() and the tests require them). Before the require below,
+ *   allByNamespace() returned 0 objects for UAMSWP\MCP\Admin and removing `final` from
+ *   admin/class-settings.php left the finality rule green (#103).
  * - A namespace target resolves; a single class named by its full name does not, because the
  *   file name is not the class name. Rules therefore target the namespace.
  * - A function ban sees only functions PHP has defined in the test process, so it covers PHP's
@@ -34,9 +38,16 @@ declare(strict_types=1);
 
 use PHPUnit\Framework\AssertionFailedError;
 
+// Every admin file, so a file added later is covered without editing a list.
+$adminFiles = glob(dirname(__DIR__, 2).'/admin/class-*.php');
+foreach ($adminFiles as $adminFile) {
+    require_once $adminFile;
+}
+
 $loaders = Composer\Autoload\ClassLoader::getRegisteredLoaders();
 $loader = reset($loaders);
 $loader->addPsr4('UAMSWP\\MCP\\', [dirname(__DIR__, 2).'/includes']);
+$loader->addPsr4('UAMSWP\\MCP\\Admin\\', [dirname(__DIR__, 2).'/admin']);
 
 arch('shipped code calls none of PHP\'s debugging functions')
     ->expect(['var_dump', 'var_export', 'print_r', 'error_log', 'debug_zval_refcount', 'debug_print_backtrace', 'debug_backtrace', 'phpinfo'])
@@ -51,16 +62,24 @@ arch('every shipped class is final')
     ->expect('UAMSWP\\MCP')
     ->classes->toBeFinal();
 
-it('has a finality rule that fires when it is turned around', function (): void {
-    expect(fn () => expect('UAMSWP\\MCP')->classes->not->toBeFinal())
+arch('every admin class is final')
+    ->expect('UAMSWP\\MCP\\Admin')
+    ->classes->toBeFinal();
+
+it('has a finality rule that fires when it is turned around', function (string $namespace): void {
+    expect(fn () => expect($namespace)->classes->not->toBeFinal())
         ->toThrow(AssertionFailedError::class);
-});
+})->with(['includes/' => 'UAMSWP\\MCP', 'admin/' => 'UAMSWP\\MCP\\Admin']);
 
 arch('every shipped file declares strict types')
     ->expect('UAMSWP\\MCP')
     ->toUseStrictTypes();
 
-it('has a strict-types rule that fires when it is turned around', function (): void {
-    expect(fn () => expect('UAMSWP\\MCP')->not->toUseStrictTypes())
+arch('every admin file declares strict types')
+    ->expect('UAMSWP\\MCP\\Admin')
+    ->toUseStrictTypes();
+
+it('has a strict-types rule that fires when it is turned around', function (string $namespace): void {
+    expect(fn () => expect($namespace)->not->toUseStrictTypes())
         ->toThrow(AssertionFailedError::class);
-});
+})->with(['includes/' => 'UAMSWP\\MCP', 'admin/' => 'UAMSWP\\MCP\\Admin']);
