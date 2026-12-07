@@ -19,18 +19,15 @@
  * first and are skipped if it is already there; each later test defines what
  * it needs itself, because a mutation run may run one test alone.
  *
- * Not reachable here: the require of wp-admin/includes/plugin.php in boot(),
- * which runs only on a multisite where that file is not loaded yet (this
- * suite's ABSPATH is not a WordPress install, and the test site is single
- * site), and the ABSPATH guard, which runs as the file loads.
+ * The require of wp-admin/includes/plugin.php in boot() runs only on a multisite where that file is
+ * not loaded yet. This suite's ABSPATH is not a WordPress install, so a test writes a stand-in file at
+ * that path for the one boot that needs it (#116). The ABSPATH guard runs as the file loads, before
+ * any test, and is annotated in the source.
  *
- * Mutation: 129 mutants, every one killed (Pest 5.3.0 with pest-plugin-mutate
- * 5.0.2, PHP 8.4 with Herd's Xdebug, macOS; October 8, 2026), run as `pest
- * tests/Unit/PluginBootTest.php --mutate --covered-only
- * --path=includes/class-plugin.php --no-cache`. The three that drop
- * UAMSWP_MCP_DIR from the admin requires survive unless the test runs from a
- * folder other than the plugin's, which is why the admin test changes to one,
- * as wp-admin does.
+ * Mutation (#116): every mutant of the class is killed by this file or annotated at its line. Run as
+ * `pest tests/Unit/PluginBootTest.php --mutate --path=includes/class-plugin.php --no-cache`. The three
+ * that drop UAMSWP_MCP_DIR from the admin requires survive unless the test runs from a folder other
+ * than the plugin's, which is why the admin test changes to one, as wp-admin does.
  *
  * @see includes/class-plugin.php
  */
@@ -220,6 +217,38 @@ final class PluginBootTest extends UnitTestCase
     }
 
     /**
+     * On a multisite boot() loads wp-admin/includes/plugin.php when its functions are missing, as
+     * they are outside wp-admin. A stand-in file at that path under ABSPATH records that it loaded.
+     * Brain Monkey's function stand-ins last for the process, so this runs before any test here
+     * defines is_plugin_active_for_network(), and skips if something already has.
+     *
+     * @return void
+     */
+    public function test_on_a_multisite_the_plugin_api_is_loaded_when_missing(): void
+    {
+        if (function_exists('is_plugin_active_for_network')) {
+            $this->markTestSkipped('is_plugin_active_for_network() is already defined in this process.');
+        }
+
+        $dir = ABSPATH.'wp-admin/includes';
+        if (! is_dir($dir)) {
+            mkdir($dir, 0777, true);
+        }
+        file_put_contents($dir.'/plugin.php', "<?php\n\$GLOBALS['uamswp_mcp_test_plugin_api_loaded'] = true;\n");
+        self::dependencies();
+        Functions\when('is_multisite')->justReturn(true);
+
+        try {
+            Plugin::instance();
+        } finally {
+            unlink($dir.'/plugin.php');
+        }
+
+        $this->assertTrue($GLOBALS['uamswp_mcp_test_plugin_api_loaded'] ?? false);
+        $this->assertSame(20, has_action('wp_initialize_site', [Plugin::class, 'on_new_site']));
+    }
+
+    /**
      * @return void
      */
     public function test_on_a_multisite_new_sites_get_installed(): void
@@ -331,6 +360,19 @@ final class PluginBootTest extends UnitTestCase
         Plugin::activate(false);
 
         $this->assertSame(['Audit_Log::install', 'Review_Queue::install', 'Audit_Log::install', 'Review_Queue::install'], $this->calls);
+    }
+
+    /**
+     * @return void
+     */
+    public function test_activation_on_a_multisite_without_the_network_flag_installs_on_this_site_only(): void
+    {
+        Functions\when('is_multisite')->justReturn(true);
+        Functions\expect('get_sites')->never();
+
+        Plugin::activate();
+
+        $this->assertSame(['Audit_Log::install', 'Review_Queue::install'], $this->calls);
     }
 
     /**

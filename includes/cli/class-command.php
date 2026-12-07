@@ -88,6 +88,9 @@ final class Command
             }
 
             WP_CLI::error((string) wp_json_encode($out, JSON_PRETTY_PRINT), false);
+            // An exit status cannot be read from inside the process that exits, and the Unit suite's
+            // WP_CLI::error() stand-in throws before this line even when told not to exit.
+            // @pest-mutate-ignore: IncrementInteger, DecrementInteger
             exit(1);
         }
 
