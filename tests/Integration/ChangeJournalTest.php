@@ -22,7 +22,7 @@ use UamswpMcp\Tests\Support\IntegrationTestCase;
  *
  * Hand mutations, each applied alone and reverted, every one failing at
  * least one test here (October 8, 2026, PHP 8.4, WordPress 7.0.6): each of the
- * four cache keys taken out of VOLATILE_META; meta rows kept in meta_id order,
+ * four cache keys taken out of volatile_meta(); meta rows kept in meta_id order,
  * blank rows kept, no sort, a sort by key only, or a sort with <=>; post_modified
  * counted; unchanged() without the 0.5.1 fallback, with && for ||, or with the
  * fallback reading rows as a set or skipping this version's cache keys.

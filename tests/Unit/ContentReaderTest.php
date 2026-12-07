@@ -292,7 +292,7 @@ describe('format_value', function (): void {
         expect(reader_test_format(['type' => 'image'], '5'))->toBe($five)
             ->and(reader_test_format(['type' => 'file'], '5'))->toBe($five)
             ->and(reader_test_format(['type' => 'image'], ''))->toBeNull()
-            ->and(reader_test_format(['type' => 'gallery'], ['5', '0']))->toBe([$five, null])
+            ->and(reader_test_format(['type' => 'gallery'], ['5', '0', '']))->toBe([$five, null, null])
             ->and(reader_test_format(['type' => 'gallery'], '5'))->toBe([$five]);
     });
 

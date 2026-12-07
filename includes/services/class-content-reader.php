@@ -17,6 +17,9 @@ defined('ABSPATH') || exit;
 
 final class Content_Reader
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; ContentReaderTest pins the limit at 1500 and 1501 characters.
+    // @pest-mutate-ignore: IncrementInteger, DecrementInteger
     const TRUNCATE = 1500;
 
     /**
