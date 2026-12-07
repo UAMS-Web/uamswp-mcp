@@ -99,11 +99,17 @@ it('returns the load-bearing slugs of a type, and none for an unknown type', fun
 });
 
 it('rejects the derived fields and nothing else when ACF holds no deprecated fields', function (): void {
-    Functions\when('acf_get_field_groups')->justReturn([]);
+    // The deprecated fields are read for this type's post type, not for every field group.
+    Functions\expect('acf_get_field_groups')->once()->with(['post_type' => 'provider'])->andReturn([]);
 
     expect(Clinical_Types::rejected_fields('provider'))
-        ->toBe(['physician_full_name', 'physician_asp_filter', 'physician_region', 'physician_portal'])
-        ->and(Clinical_Types::rejected_fields('expertise'))->toBe([]);
+        ->toBe(['physician_full_name', 'physician_asp_filter', 'physician_region', 'physician_portal']);
+});
+
+it('rejects nothing for a type with no derived fields and no deprecated ones', function (): void {
+    Functions\expect('acf_get_field_groups')->once()->with(['post_type' => 'expertise'])->andReturn([]);
+
+    expect(Clinical_Types::rejected_fields('expertise'))->toBe([]);
 });
 
 it('rejects an unknown type as nothing, without asking ACF', function (): void {
