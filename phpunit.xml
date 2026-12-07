@@ -13,7 +13,7 @@
 
         The Integration suite is not here. It runs in its own process from its own
         Composer setup, tests/Integration/composer.json and tests/Integration/phpunit.xml,
-        on PHPUnit 9.6 (composer test:integration).
+        on Pest 3.8 and PHPUnit 11.5 (composer test:integration).
     -->
     <testsuites>
         <testsuite name="Unit">

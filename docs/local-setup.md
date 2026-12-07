@@ -113,7 +113,7 @@ Herd's local TLS certificate must be trusted for Claude Code to connect; `herd s
 ```bash
 cd ~/Herd/uamswp-mcp && composer install && composer setup:integration
 bin/setup-local-tests.sh ~/Herd/uamshealth   # the site root from step 1; required (or set UAMSWP_MCP_SITE)
-bin/run-tests.sh            # Unit suite (Pest 5), then Integration suite (PHPUnit 9.6), both on PHP 8.4
+bin/run-tests.sh            # Unit suite (Pest 5), then Integration suite (Pest 3.8 on PHPUnit 11.5), both on PHP 8.4
 ```
 
 `bin/setup-local-tests.sh` builds `~/uamshealth-local/wp-tests` (WordPress 7.0.5 by default, database `uamswp_mcp_tests`) and links ACF PRO, Find-a-Doc, People Showcase, uams-2020 and Genesis from the site root. The site root has no default: pass the local install's WordPress root, wherever it is on this machine (for example `~/Herd/uamshealthmu/app/public`). A second argument picks another WordPress version: a full release (`7.0.5`), a minor release (`7.0`, which builds its latest patch release and is satisfied by any `7.0.x` already built), or `latest`, `nightly` or `trunk`, which rebuild on every run.

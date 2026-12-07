@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Rate_Limiter;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
@@ -52,16 +53,14 @@ final class RateLimiterTest extends IntegrationTestCase {
 	/**
 	 * @return array<string, array{0: int}>
 	 */
-	public function no_limits(): array {
+	public static function no_limits(): array {
 		return array(
 			'zero'     => array( 0 ),
 			'negative' => array( -1 ),
 		);
 	}
 
-	/**
-	 * @dataProvider no_limits
-	 */
+	#[DataProvider('no_limits')]
 	public function test_never_limits_when_the_limit_is_zero_or_less( int $limit ): void {
 		self::limits( $limit, $limit );
 		self::login();

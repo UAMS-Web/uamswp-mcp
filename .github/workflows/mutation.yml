@@ -1,22 +1,35 @@
-# cspell:ignore pcov pestphp shivammathur
+# cspell:ignore pcov pestphp shivammathur mysqli mysqladmin
 # Mutation run on Linux (#15). It measures; it does not gate a merge.
 #
 # Dispatch it from the Actions tab or `gh workflow run mutation.yml`. One leg per shipped class file
-# (includes/ and admin/), each running `pest <every Unit test file> --mutate --path=<file> --no-cache`
-# on ubuntu-latest, PHP 8.4, PCOV. A leg fails when its run left a mutant untested or surviving, or
-# created none, so a red leg is a finding and a green one is a class with no unexplained survivor.
+# (includes/ and admin/), on ubuntu-latest, PHP 8.4, PCOV. Each leg mutates its file twice, once per
+# suite (#128), and counts a mutant killed when either suite kills it:
 #
-# Why the test files are named: this repository's Unit bootstrap loads Patchwork. A mutant child that
-# is not handed test files scans tests/Unit, dies in Patchwork's stream wrapper, and Pest scores the
-# dead child as a kill. Naming every file avoids the scan, and the instrument probe below fails the
-# leg when a child cannot be launched at all (.claude/skills/pcov-setup/).
+#   Unit         `pest <every Unit test file> --mutate --path=<file> --no-cache`, Pest 5 from the root.
+#   Integration  `tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml
+#                --test-directory=tests/Integration --mutate --path=<file> --no-cache`, Pest 3.8,
+#                against a WordPress test site with the MCP Adapter installed.
+#                ACF PRO, Find-a-Doc, People Showcase, MinervaKB and the theme are not fetched yet
+#                (#129), so the tests that need them skip.
+#
+# bin/merge-mutation-runs.php merges the two runs by mutant ID: a mutant survives when both runs
+# report it untested or uncovered. A leg fails when one survives both, when a timed-out or pending
+# mutant may have escaped both, or when the runs cannot be merged (no mutants, or different counts).
+# A red leg is a finding; a green one is a class with no unexplained survivor.
+#
+# Why the Unit test files are named: this repository's Unit bootstrap loads Patchwork. A mutant
+# child that is not handed test files scans tests/Unit, dies in Patchwork's stream wrapper, and Pest
+# scores the dead child as a kill. Naming every file avoids the scan, and the instrument probes
+# below fail the leg when a child cannot be launched at all (.claude/skills/pcov-setup/).
 #
 # Inputs:
 #   sources       Space-separated source files to run, instead of every class file.
-#   covered_only  Pass --covered-only (default). The earlier closure record for this plugin used it;
-#                 a closing measurement runs without it, which also mutates lines no test executes.
+#   covered_only  Pass --covered-only and run the Unit suite alone, as the earlier closure record
+#                 did (default off). Under --covered-only each suite mutates only the lines it
+#                 runs, so the two runs create different mutants and cannot be merged.
 #
-# A pull request that changes this file runs one small class as a smoke test of the workflow itself.
+# A pull request that changes this file or the merge script runs one small class, both suites,
+# as a smoke test of the workflow itself.
 name: Mutation
 on:
   workflow_dispatch:
@@ -26,12 +39,13 @@ on:
         required: false
         default: ''
       covered_only:
-        description: 'Pass --covered-only, as the earlier closure record did'
+        description: 'Pass --covered-only and run the Unit suite alone, as the earlier closure record did'
         type: boolean
-        default: true
+        default: false
   pull_request:
     paths:
       - .github/workflows/mutation.yml
+      - bin/merge-mutation-runs.php
 permissions:
   contents: read
 jobs:
@@ -66,11 +80,27 @@ jobs:
   mutate:
     needs: list
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    # The Integration run boots WordPress for every mutant it reaches, serially (the suite shares
+    # one database). Measured on #128: about 4 seconds a mutant on Windows.
+    timeout-minutes: 350
     strategy:
       fail-fast: false
       matrix:
         source: ${{ fromJSON(needs.list.outputs.sources) }}
+    # Read by tests/Integration/bootstrap.php and wp-tests-config.php, as in ci.yml's integration job.
+    env:
+      INTEGRATION: ${{ !(github.event_name == 'workflow_dispatch' && inputs.covered_only) }}
+      WP_TESTS_ABSPATH: /tmp/wordpress
+      WP_TESTS_DB_NAME: wp_test
+      WP_TESTS_DB_USER: root
+      WP_TESTS_DB_PASSWORD: root
+      WP_TESTS_DB_HOST: 127.0.0.1
+    services:
+      mysql:
+        image: mysql:8.0
+        env: { MYSQL_ROOT_PASSWORD: root, MYSQL_DATABASE: wp_test }
+        ports: ['3306:3306']
+        options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -78,8 +108,21 @@ jobs:
           php-version: '8.4'
           tools: composer
           coverage: pcov
+          extensions: mysqli
           ini-values: pcov.directory=${{ github.workspace }}
       - run: composer install --no-interaction --prefer-dist
+      - name: Set up the WordPress test site
+        if: env.INTEGRATION == 'true'
+        run: |
+          set -eu
+          composer setup:integration
+          # WordPress core at the version wp-phpunit is locked to, as in ci.yml.
+          version=$(php -r '$lock = json_decode(file_get_contents("tests/Integration/composer.lock"), true); foreach ($lock["packages-dev"] as $p) { if ($p["name"] === "wp-phpunit/wp-phpunit") { echo $p["version"]; } }')
+          test -n "$version"
+          mkdir -p "$WP_TESTS_ABSPATH"
+          curl -sSfL "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz --strip-components=1 -C "$WP_TESTS_ABSPATH"
+          curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip
+          unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
       - name: Record the platform and tool revisions
         run: |
           {
@@ -90,36 +133,65 @@ jobs:
             echo "platform $(uname -sr) / $(. /etc/os-release && echo "$PRETTY_NAME")"
             php -v | head -1
             php -r 'echo "pcov ", phpversion("pcov"), "\n";'
-            php -r '$l = json_decode(file_get_contents("composer.lock"), true); foreach (array_merge($l["packages"], $l["packages-dev"]) as $p) { if (in_array($p["name"], ["pestphp/pest", "pestphp/pest-plugin-mutate"], true)) { echo $p["name"], " ", $p["version"], " ", $p["source"]["reference"], "\n"; } }'
+            for lock in composer.lock tests/Integration/composer.lock; do
+              if [ "$lock" = composer.lock ] || [ "$INTEGRATION" = true ]; then
+                php -r '$l = json_decode(file_get_contents($argv[1]), true); foreach (array_merge($l["packages"], $l["packages-dev"]) as $p) { if (in_array($p["name"], ["pestphp/pest", "pestphp/pest-plugin-mutate", "phpunit/phpunit", "wp-phpunit/wp-phpunit"], true)) { echo $argv[1], ": ", $p["name"], " ", $p["version"], " ", $p["source"]["reference"], "\n"; } }' "$lock"
+              fi
+            done
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Prove a mutant child can be launched
+      - name: Prove a mutant child can be launched (Unit)
         run: |
           args=""
           for t in tests/Unit/*Test.php; do args="$args --arg=$t"; done
           # The test paths hold no spaces, so the unquoted expansion splits them correctly.
           php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php $args
-      - name: Mutate
+      - name: Prove a mutant child can be launched (Integration)
+        if: env.INTEGRATION == 'true'
+        run: >-
+          php .claude/skills/pcov-setup/scripts/check-mutation-instrument.php
+          --vendor-dir=tests/Integration/vendor
+          --arg=--configuration=tests/Integration/phpunit.xml
+          --arg=--test-directory=tests/Integration
+      - name: Mutate (Unit)
         env:
           SOURCE: ${{ matrix.source }}
-          COVERED_ONLY: ${{ github.event_name == 'workflow_dispatch' && inputs.covered_only || github.event_name == 'pull_request' }}
         run: |
           flags=""
-          if [ "$COVERED_ONLY" = "true" ]; then flags="--covered-only"; fi
+          if [ "$INTEGRATION" != "true" ]; then flags="--covered-only"; fi
           tests=$(ls tests/Unit/*Test.php | tr '\n' ' ')
           rc=0
-          vendor/bin/pest $tests --mutate $flags --path="$SOURCE" --no-cache > mutate.log 2>&1 || rc=$?
-          echo "pest exit status $rc" | tee mutate.status
-          cat mutate.log
+          vendor/bin/pest $tests --mutate $flags --path="$SOURCE" --no-cache > mutate-unit.log 2>&1 || rc=$?
+          echo "unit pest exit status $rc" | tee mutate.status
+          cat mutate-unit.log
+      - name: Mutate (Integration)
+        if: env.INTEGRATION == 'true'
+        env:
+          SOURCE: ${{ matrix.source }}
+        run: |
+          rc=0
+          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=tests/Integration --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
+          echo "integration pest exit status $rc" | tee -a mutate.status
+          cat mutate-integration.log
       - name: Read the run
         run: |
           rc=0
-          php .claude/skills/pest-testing/scripts/check-mutation-run.php mutate.log > check.log 2>&1 || rc=$?
+          if [ "$INTEGRATION" = "true" ]; then
+            php bin/merge-mutation-runs.php mutate-unit.log mutate-integration.log > check.log 2>&1 || rc=$?
+          else
+            php .claude/skills/pest-testing/scripts/check-mutation-run.php mutate-unit.log > check.log 2>&1 || rc=$?
+          fi
           cat check.log
           {
             echo '```'
             cat mutate.status
-            sed 's/\x1b\[[0-9;]*m//g' mutate.log | grep -E 'Mutations for|Mutations:|Score:|Duration:|Tests:' || true
+            for log in mutate-unit.log mutate-integration.log; do
+              if [ -f "$log" ]; then
+                echo "$log:"
+                sed 's/\x1b\[[0-9;]*m//g' "$log" | grep -E 'Mutations for|Mutations:|Score:|Duration:|Tests:' || true
+              fi
+            done
+            head -3 check.log
             echo "guard exit status $rc"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
@@ -129,6 +201,7 @@ jobs:
         with:
           name: mutate-${{ strategy.job-index }}
           path: |
-            mutate.log
+            mutate-unit.log
+            mutate-integration.log
             mutate.status
             check.log

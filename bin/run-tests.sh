@@ -1,5 +1,5 @@
 #!/bin/bash
-# Run the Unit suite (Pest 5) and the Integration suite (PHPUnit 9.6, its own Composer setup in
+# Run the Unit suite (Pest 5) and the Integration suite (Pest 3.8 on PHPUnit 11.5, its own Composer setup in
 # tests/Integration) on PHP 8.4, the development PHP. The supported floor, 8.2, is checked by the
 # local CI runner's lint-floor job, not here.
 # Extra arguments go to both runners, e.g. bin/run-tests.sh --filter test_publish_requires_confirm
@@ -20,4 +20,4 @@ else
     "$PHP" vendor/bin/pest
 fi
 echo "Integration suite: WordPress $(sed -n "s/^[$]wp_version = '\(.*\)';/\1/p" "$WP_TESTS_ABSPATH/wp-includes/version.php" 2>/dev/null || true) at $WP_TESTS_ABSPATH"
-"$PHP" -d memory_limit=2G tests/Integration/vendor/bin/phpunit --configuration tests/Integration/phpunit.xml "$@"
+"$PHP" -d memory_limit=2G tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --test-directory=tests/Integration "$@"

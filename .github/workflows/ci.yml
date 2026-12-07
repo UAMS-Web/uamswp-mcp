@@ -99,7 +99,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with: { php-version: '8.4', tools: composer, extensions: mysqli }
       - run: composer install --no-interaction --prefer-dist
-      # The Integration suite's own Composer setup: PHPUnit 9.6, wp-phpunit, the polyfills.
+      # The Integration suite's own Composer setup: Pest 3.8 on PHPUnit 11.5, wp-phpunit, the polyfills.
       - run: composer setup:integration
       # WordPress core at the version wp-phpunit is locked to, so the test library matches the core it boots.
       - run: |

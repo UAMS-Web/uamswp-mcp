@@ -29,7 +29,7 @@ includes/mcp/class-server.php  mcp_adapter_init: creates the "uamswp" server wit
 includes/cli/class-command.php wp uamswp-mcp abilities|run|diff-provider|audit|install
 admin/class-settings.php       Settings > UAMSWP MCP (allowlist, categories, limits, audit viewer, "AI-assisted" list column)
 tests/Unit                     Pest 5 from the root; pure PHP (no WordPress)
-tests/Integration              PHPUnit 9.6 from its own composer.json; WP test suite; clinical tests skip unless ACF PRO + Find-a-Doc are loaded
+tests/Integration              Pest 3.8 (PHPUnit 11.5) from its own composer.json; WP test suite; clinical tests skip unless ACF PRO + Find-a-Doc are loaded
 docs/                          plan, architecture, contracts, test plan, source-derived references
 ```
 
@@ -39,8 +39,8 @@ docs/                          plan, architecture, contracts, test plan, source-
 composer install
 composer lint                       # phpcs (WordPress standard)
 bin/setup-local-tests.sh             # once: WordPress 7.0.6 test site with the real ACF PRO, Find-a-Doc, People, theme
-composer setup:integration           # once: the Integration suite's own Composer setup (PHPUnit 9.6) in tests/Integration
-bin/run-tests.sh                     # Unit (Pest 5) + Integration (PHPUnit 9.6) suites on PHP 8.4
+composer setup:integration           # once: the Integration suite's own Composer setup (Pest 3.8, PHPUnit 11.5) in tests/Integration
+bin/run-tests.sh                     # Unit (Pest 5) + Integration (Pest 3.8) suites on PHP 8.4
 composer stan                        # PHPStan (sets the 2G memory it needs)
 wp uamswp-mcp abilities
 wp uamswp-mcp run describe-site --user=<login>
@@ -53,7 +53,7 @@ Local dev: Laravel Herd site with WordPress 7.0.x, ACF PRO current, MCP Adapter 
 ## Conventions
 
 - PHP 8.2 syntax (the plugin requires 8.2). Nothing newer: no typed class constants or `#[\Override]` (8.3). Rector targets PHP 8.2. A callable passed to a hook stays a string or array, never a first-class callable, because WordPress matches hooks by identity: `ArrayToFirstClassCallableRector` is sweep-only for array callables, and `FunctionFirstClassCallableRector` leaves string callables alone only because `add_action()` and `add_filter()` have no native `callable` type. Check any new wrapper typed `callable` that registers hooks. Development and tests run on PHP 8.4.27.
-- New Unit tests are written in Pest; existing PHPUnit classes are converted when they are touched. New Integration tests are PHPUnit 9.6 classes on `IntegrationTestCase`.
+- New Unit tests are written in Pest; existing PHPUnit classes are converted when they are touched. New Integration tests are PHPUnit 11.5 classes on `IntegrationTestCase`, run by Pest 3.8.
 - WordPress coding standards, tabs, `phpcs.xml.dist` is the ruleset.
 - Abilities are named `uamswp/<verb>-<noun>`; the adapter exposes them as `uamswp-<verb>-<noun>`.
 - Every write ability returns `{post_id, status, edit_url, preview_url, warnings[], derived{}}`.

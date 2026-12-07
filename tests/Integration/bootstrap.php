@@ -4,7 +4,7 @@
  * Integration bootstrap: boots WordPress through wp-phpunit.
  *
  * tests/Integration/phpunit.xml's bootstrap. The Integration suite has its own
- * Composer setup in this directory (PHPUnit 9.6, wp-phpunit, the polyfills),
+ * Composer setup in this directory (Pest 3.8 on PHPUnit 11.5, wp-phpunit, the polyfills),
  * separate from the root's Pest 5, so this file loads that setup's autoloader
  * and never the root's. Configuration comes from WP_TESTS_* environment
  * variables, read in tests/Integration/wp-tests-config.php.

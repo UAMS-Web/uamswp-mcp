@@ -6,7 +6,7 @@
  * The Unit suite runs on Pest with no WordPress: WordPress functions are mocked
  * per test with Brain Monkey. The Integration suite does not come through here;
  * it has its own Composer setup and bootstrap under tests/Integration, on
- * PHPUnit 9.6 (composer test:integration).
+ * Pest 3.8 and PHPUnit 11.5 (composer test:integration).
  */
 
 declare(strict_types=1);
