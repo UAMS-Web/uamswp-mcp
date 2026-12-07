@@ -10,3 +10,5 @@
 /includes -export-ignore
 /admin -export-ignore
 /README.md -export-ignore
+
+docs/DECISIONS.md merge=union
