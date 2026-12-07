@@ -30,10 +30,13 @@
     <!-- PHPStan's result and container cache (phpstan.neon.dist tmpDir): generated PHP, not ours. -->
     <exclude-pattern>.phpstan/*</exclude-pattern>
     <!-- The agent folders the shared-skills sync writes: their CLI scripts are
-         not plugin code, and the escaping sniffs fail on them. -->
-    <exclude-pattern>.claude/*</exclude-pattern>
-    <exclude-pattern>.agents/*</exclude-pattern>
-    <exclude-pattern>.cursor/*</exclude-pattern>
+         not plugin code, and the escaping sniffs fail on them. Anchored to this
+         file's folder (type="relative"): unanchored, the pattern also matches a
+         checkout that sits under a .claude/ folder, such as a worktree in
+         .claude/worktrees/, and phpcs there checks no file at all (#128). -->
+    <exclude-pattern type="relative">^\.claude/*</exclude-pattern>
+    <exclude-pattern type="relative">^\.agents/*</exclude-pattern>
+    <exclude-pattern type="relative">^\.cursor/*</exclude-pattern>
 
     <arg name="extensions" value="php"/>
     <arg value="sp"/>

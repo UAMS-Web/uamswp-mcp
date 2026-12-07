@@ -47,4 +47,4 @@ if ($ids === []) {
     exit(2);
 }
 
-echo implode("\n", $ids), "\n";
+fwrite(STDOUT, implode("\n", $ids)."\n");

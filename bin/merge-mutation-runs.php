@@ -201,5 +201,9 @@ function main(array $argv, $out, $err): int
 
 // Run only when invoked as a script; the Unit tests load this file for its functions.
 // Runs as the file loads, before any test starts, so no test covers it.
+// The WordPress security sniffs read exit() as output and the script path as request input; this
+// is a CLI exit status, and the path is only compared, never printed.
+// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped, WordPress.Security.ValidatedSanitizedInput.MissingUnslash, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
 // @pest-mutate-ignore: IdenticalToNotIdentical, BooleanAndToBooleanOr, CoalesceRemoveLeft, EmptyStringToNotEmpty
 PHP_SAPI === 'cli' && realpath($_SERVER['SCRIPT_FILENAME'] ?? '') === __FILE__ && exit(main($argv, STDOUT, STDERR));
+// phpcs:enable
