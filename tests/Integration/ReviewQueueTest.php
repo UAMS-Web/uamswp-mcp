@@ -128,8 +128,8 @@ final class ReviewQueueTest extends IntegrationTestCase {
 	/**
 	 * Find-a-Doc writes the other side of physician_locations into the linked location on save,
 	 * whatever the provider's status, so a draft provider that names a published location changes
-	 * the location; the same holds for every mirrored field (Clinical::mirrored()). Without ACF
-	 * loaded the field has no definition and is known by name, as Clinical::mirrored() knows it.
+	 * the location; the same holds for every mirrored field (Clinical_Types::mirrored()). Without ACF
+	 * loaded the field has no definition and is known by name, as Clinical_Types::mirrored() knows it.
 	 */
 	public function test_a_mirrored_link_from_a_draft_to_a_live_record_is_held(): void {
 		// Without Find-a-Doc, register its two types for this test only, so no later test sees them.

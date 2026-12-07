@@ -9,7 +9,7 @@ declare(strict_types=1);
 
 namespace UamswpMcp\Tests\Support;
 
-use UAMSWP\MCP\Abilities\Clinical;
+use UAMSWP\MCP\Services\Clinical_Types;
 use UAMSWP\MCP\Services\Acf_Writer;
 
 /**
@@ -100,8 +100,8 @@ trait ProviderFixture
                         'physician_gmb_exclude' => '0',
                         'physician_gmb_cat' => $gmb['term_id'],
                     ],
-                    'reject' => Clinical::rejected_fields('provider'),
-                    'always_post' => Clinical::types()['provider']['form_posts'],
+                    'reject' => Clinical_Types::rejected_fields('provider'),
+                    'always_post' => Clinical_Types::types()['provider']['form_posts'],
                 ]
             )
         );

@@ -17,6 +17,10 @@
  *   reads includes/ only; Plugin::boot() and the tests require them). Before the require below,
  *   allByNamespace() returned 0 objects for UAMSWP\MCP\Admin and removing `final` from
  *   admin/class-settings.php left the finality rule green (#103).
+ * - The sub-namespaces Services and Abilities need prefixes of their own for the same reason as Admin
+ *   (#109): arch() does not change case, so UAMSWP\MCP\Services looks in includes/Services and finds
+ *   nothing where the directory is includes/services (Linux). Both spellings resolve on Windows,
+ *   which hid it; the control for the layering rule failed on Linux CI and exposed it.
  * - A namespace target resolves; a single class named by its full name does not, because the
  *   file name is not the class name. Rules therefore target the namespace.
  * - A function ban sees only functions PHP has defined in the test process, so it covers PHP's
@@ -48,6 +52,10 @@ $loaders = Composer\Autoload\ClassLoader::getRegisteredLoaders();
 $loader = reset($loaders);
 $loader->addPsr4('UAMSWP\\MCP\\', [dirname(__DIR__, 2).'/includes']);
 $loader->addPsr4('UAMSWP\\MCP\\Admin\\', [dirname(__DIR__, 2).'/admin']);
+// Lowercase directories: arch() resolves the namespace UAMSWP\MCP\Services to includes/Services, which
+// exists only on a case-insensitive file system, so the layering rule below saw nothing on Linux.
+$loader->addPsr4('UAMSWP\\MCP\\Services\\', [dirname(__DIR__, 2).'/includes/services']);
+$loader->addPsr4('UAMSWP\\MCP\\Abilities\\', [dirname(__DIR__, 2).'/includes/abilities']);
 
 arch('shipped code calls none of PHP\'s debugging functions')
     ->expect(['var_dump', 'var_export', 'print_r', 'error_log', 'debug_zval_refcount', 'debug_print_backtrace', 'debug_backtrace', 'phpinfo'])
@@ -83,3 +91,13 @@ it('has a strict-types rule that fires when it is turned around', function (stri
     expect(fn () => expect($namespace)->not->toUseStrictTypes())
         ->toThrow(AssertionFailedError::class);
 })->with(['includes/' => 'UAMSWP\\MCP', 'admin/' => 'UAMSWP\\MCP\\Admin']);
+
+arch('no service depends on an ability')
+    ->expect('UAMSWP\MCP\Services')
+    ->not->toUse('UAMSWP\MCP\Abilities');
+
+it('has a layering rule that fires when the dependency runs the other way', function (): void {
+    // The abilities do use the services, so the same rule turned onto them must fail.
+    expect(fn () => expect('UAMSWP\MCP\Abilities')->not->toUse('UAMSWP\MCP\Services'))
+        ->toThrow(AssertionFailedError::class);
+});

@@ -11,6 +11,7 @@ use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Acf_Schema;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Block_Compiler;
+use UAMSWP\MCP\Services\Clinical_Types;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Plain_Search;
 use UAMSWP\MCP\Services\Reference_Resolver;
@@ -331,7 +332,7 @@ final class Discovery
             return new WP_Error('uamswp_no_type', "Post type {$type} is not registered.");
         }
 
-        $reject = Clinical::rejected_fields($type);
+        $reject = Clinical_Types::rejected_fields($type);
         $schema = Acf_Schema::json_schema(['post_type' => $type], array_merge($reject, Acf_Schema::deprecated_names(['post_type' => $type])));
         $conds = [];
         foreach (Acf_Schema::fields_for(['post_type' => $type]) as $name => $f) {
@@ -347,7 +348,7 @@ final class Discovery
             'derived_readonly' => $reject,
             'deprecated_hidden' => Acf_Schema::deprecated_names(['post_type' => $type]),
             'conditional_logic' => $conds,
-            'load_bearing_slugs' => Clinical::load_bearing_slugs($type),
+            'load_bearing_slugs' => Clinical_Types::load_bearing_slugs($type),
         ];
     }
 

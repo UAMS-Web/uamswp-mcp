@@ -9,6 +9,7 @@ namespace UAMSWP\MCP\Abilities;
 
 use UAMSWP\MCP\Services\Acf_Writer;
 use UAMSWP\MCP\Services\Block_Compiler;
+use UAMSWP\MCP\Services\Clinical_Types;
 use UAMSWP\MCP\Services\Content_Reader;
 use UAMSWP\MCP\Services\Media;
 use UAMSWP\MCP\Services\Reference_Resolver;
@@ -391,7 +392,7 @@ final class Content
                 'post_id' => $post_id,
                 'post' => $post,
                 'fields' => (array) ($in['fields'] ?? []),
-                'reject' => Clinical::rejected_fields($type),
+                'reject' => Clinical_Types::rejected_fields($type),
                 'dry_run' => ! empty($in['dry_run']),
                 'after_save' => static function (int $id) use ($after_save, $token): void {
                     if ($token) {

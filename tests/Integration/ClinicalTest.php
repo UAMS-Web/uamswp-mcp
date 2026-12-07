@@ -3,6 +3,7 @@
 namespace UamswpMcp\Tests\Integration;
 
 use UAMSWP\MCP\Abilities\Clinical;
+use UAMSWP\MCP\Services\Clinical_Types;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 
 require_once dirname( __DIR__ ) . '/Support/FacetWpStandIn.php';
@@ -37,7 +38,7 @@ final class ClinicalTest extends IntegrationTestCase {
 		}
 		$admin = new \WP_User( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		// Find-a-Doc grants its post-type capabilities on activation, which the test site skips.
-		foreach ( array_keys( Clinical::types() ) as $type ) {
+		foreach ( array_keys( Clinical_Types::types() ) as $type ) {
 			foreach ( (array) get_post_type_object( $type )->cap as $cap ) {
 				$admin->add_cap( $cap );
 			}

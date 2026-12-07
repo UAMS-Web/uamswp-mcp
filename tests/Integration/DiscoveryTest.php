@@ -2,7 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
-use UAMSWP\MCP\Abilities\Clinical;
+use UAMSWP\MCP\Services\Clinical_Types;
 use UAMSWP\MCP\Abilities\Discovery;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 
@@ -289,11 +289,11 @@ final class DiscoveryTest extends IntegrationTestCase {
 
 		$out = Discovery::get_schema( array( 'post_type' => 'provider' ) );
 
-		$this->assertSame( Clinical::rejected_fields( 'provider' ), $out['derived_readonly'] );
+		$this->assertSame( Clinical_Types::rejected_fields( 'provider' ), $out['derived_readonly'] );
 		$this->assertContains( 'physician_full_name', $out['derived_readonly'] );
 		$this->assertArrayNotHasKey( 'physician_full_name', $out['fields']['properties'] );
 		$this->assertArrayHasKey( 'physician_first_name', $out['fields']['properties'] );
-		$this->assertSame( Clinical::load_bearing_slugs( 'provider' ), $out['load_bearing_slugs'] );
+		$this->assertSame( Clinical_Types::load_bearing_slugs( 'provider' ), $out['load_bearing_slugs'] );
 		$this->assertNotSame( array(), $out['load_bearing_slugs'] );
 	}
 
