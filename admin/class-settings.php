@@ -12,6 +12,8 @@ use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Value;
 
+// Runs as the file loads, before any test starts, so no test covers it.
+// @pest-mutate-ignore: BooleanOrToBooleanAnd
 defined('ABSPATH') || exit;
 
 final class Settings

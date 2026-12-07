@@ -8,21 +8,19 @@
  * suite's to test. handle() ends in wp_safe_redirect() and exit, so the
  * redirect stub throws, and the test reads what was set before it.
  *
- * Mutation: 517 mutants (Pest 5.3.0 with pest-plugin-mutate 5.0.2, PHP 8.4
- * with Herd's Xdebug, macOS; October 7, 2026), run as `pest
- * tests/Unit/ReviewPageTest.php --mutate --covered-only
- * --path=admin/class-review-page.php --no-cache` (name the test file; see
- * SettingsTest). Every killable mutant is dead. Six survive as equivalent,
- * because no input can tell them apart:
+ * Mutation (#112): every mutant of the class is killed by this file or annotated at its line with the
+ * reason it cannot be. Run as `pest tests/Unit/ReviewPageTest.php --mutate --path=admin/class-review-page.php --no-cache`, naming the test
+ * file: when a mutant child scans tests/Unit itself, Patchwork's stream wrapper fails on the directory
+ * read (`readdir(): Argument #1 ... true given`), the child dies before any test, and every mutant is
+ * scored as killed. The Unit suite kills them all; none depends on the Integration suite.
  *
- * - The (int) casts on the held count in menu() and waiting_notice():
- *   Review_Queue::count() is declared to return int.
- * - json_decode()'s associative flag in proposal(): with objects, the (array)
- *   casts and wp_json_encode() give the same lists and the same text.
- * - Both (string) casts in short(): wp_strip_all_tags() turns null into '' and
- *   any other scalar, including false from wp_json_encode(), into the same
- *   string the cast would.
- * - The (string) cast on a closed change's message: esc_html() casts too.
+ * A dropped (string) cast reaches esc_attr(), esc_html() or wp_strip_all_tags() as an int, null or
+ * false. WordPress documents each as taking a string, and the stand-ins in
+ * tests/Support/StrictEscapeStandIns.php refuse anything else, so that mutant is a TypeError here.
+ *
+ * Annotated, not killed: the ABSPATH guard (it runs as the file loads, before any test), and the (int) casts on Review_Queue::count(), which is
+ * declared to return int. json_decode()'s associative flag is not equivalent: a nested empty object
+ * is encoded as {} without it and [] with it, and a test pins that.
  *
  * @see admin/class-review-page.php
  */
@@ -32,6 +30,8 @@ declare(strict_types=1);
 use Brain\Monkey\Functions;
 use UAMSWP\MCP\Admin\Review_Page;
 use UAMSWP\MCP\Services\Review_Queue;
+
+require_once dirname(__DIR__).'/Support/StrictEscapeStandIns.php';
 
 // Plugin::boot() requires the admin classes by path in wp-admin; the autoloader only maps includes/.
 require_once dirname(__DIR__, 2).'/admin/class-review-page.php';
@@ -90,6 +90,7 @@ function review_page_test_queue(array $lists = [], int $held = 0, mixed $approve
 function review_page_test_wp(bool $can = true): void
 {
     Functions\stubEscapeFunctions();
+    strict_string_stand_ins();
     Functions\when('current_user_can')->alias(static fn ($cap) => $cap === 'manage_options' && $can);
     Functions\when('admin_url')->alias(static fn ($path = '') => 'https://example.test/wp-admin/'.$path);
     Functions\when('add_query_arg')->alias(static fn (array $args, string $url) => $url.'?'.http_build_query($args));
@@ -97,7 +98,6 @@ function review_page_test_wp(bool $can = true): void
     Functions\when('wp_unslash')->returnArg();
     Functions\when('sanitize_key')->alias(static fn ($key) => preg_replace('/[^a-z0-9_\-]/', '', strtolower((string) $key)));
     Functions\when('sanitize_text_field')->alias(static fn ($text) => trim(strip_tags((string) $text)));
-    Functions\when('wp_strip_all_tags')->alias(static fn ($text) => $text === null ? '' : trim(strip_tags((string) $text)));
     Functions\when('wp_nonce_field')->alias(static fn ($action, $name, $referer, $echo) => $echo ? '' : '[nonce:'.$action.':'.$name.($referer === true ? ':referer' : '').']');
     Functions\when('get_userdata')->alias(static fn ($id) => is_int($id) && $id === 3 ? (object) ['display_name' => 'Ann Admin'] : false);
     Functions\when('get_edit_post_link')->alias(static fn ($id) => in_array($id, [41, 53], true) ? 'https://example.test/wp-admin/post.php?post='.$id.'&action=edit' : null);
@@ -452,11 +452,33 @@ describe('render', function (): void {
 
     it('lists fields sent as a single value under their index', function (): void {
         review_page_test_wp();
+        // The integer index 0 reaches esc_html() without a cast, by design, and WordPress accepts it.
+        Functions\when('esc_html')->alias(static fn ($text): string => htmlspecialchars((string) $text, ENT_QUOTES));
         Functions\when('get_transient')->justReturn(false);
         Functions\when('delete_transient')->justReturn(true);
         review_page_test_queue(['held' => [review_page_test_row(7, ['input' => json_encode(['fields' => 'x'])])]]);
 
         expect(review_page_test_render())->toContain('<ul style="margin:0"><li><code>0</code>: (empty) <strong>&rarr;</strong> x</li></ul>');
+    });
+
+    it('shows a nested empty object as a JSON list, since the held input is decoded as arrays', function (): void {
+        review_page_test_wp();
+        Functions\when('wp_json_encode')->alias('json_encode');
+        Functions\when('get_transient')->justReturn(false);
+        Functions\when('delete_transient')->justReturn(true);
+        review_page_test_queue(['held' => [review_page_test_row(7, ['input' => '{"fields":{"x":{}}}'])]]);
+
+        expect(review_page_test_render())->toContain('<li><code>x</code>: (empty) <strong>&rarr;</strong> []</li>');
+    });
+
+    it('shows a value that cannot be encoded as empty', function (): void {
+        review_page_test_wp();
+        Functions\when('wp_json_encode')->justReturn(false);
+        Functions\when('get_transient')->justReturn(false);
+        Functions\when('delete_transient')->justReturn(true);
+        review_page_test_queue(['held' => [review_page_test_row(7, ['input' => json_encode(['fields' => ['x' => ['a']]])])]]);
+
+        expect(review_page_test_render())->toContain('<li><code>x</code>: (empty) <strong>&rarr;</strong> (empty)</li>');
     });
 
     it('lists applied changes with who approved them and undo buttons', function (): void {

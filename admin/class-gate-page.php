@@ -17,6 +17,8 @@ use UAMSWP\MCP\Services\Provider_Gate;
 use UAMSWP\MCP\Services\Value;
 use WP_Error;
 
+// Runs as the file loads, before any test starts, so no test covers it.
+// @pest-mutate-ignore: BooleanOrToBooleanAnd
 defined('ABSPATH') || exit;
 
 final class Gate_Page
@@ -81,7 +83,11 @@ final class Gate_Page
             wp_die('You need to be a site administrator who can create and delete providers.', 403);
         }
         check_admin_referer(self::ACTION);
+        // absint() turns any non-numeric default into 0, as it does '', so the default cannot change the result.
+        // @pest-mutate-ignore: EmptyStringToNotEmpty
         $ref = absint(Value::int(wp_unslash($_POST['reference_other'] ?? ''))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Value::int() and absint() leave only a number.
+        // absint() turns any non-numeric default into 0, as it does '', so the default cannot change the result.
+        // @pest-mutate-ignore: EmptyStringToNotEmpty
         $ref = $ref ?: absint(Value::int(wp_unslash($_POST['reference'] ?? ''))); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Value::int() and absint() leave only a number.
         $keep = ! empty($_POST['keep']);
         if (! $ref || get_post_type($ref) !== 'provider') {
