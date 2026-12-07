@@ -4,20 +4,17 @@
  * Admin\Settings: the settings screen that decides who may use the tools and
  * how often, and the "AI-assisted" label on list screens.
  *
- * Mutation: every killable mutant dead (Pest 5.3.0 with pest-plugin-mutate
- * 5.0.2, PHP 8.4 with Herd's Xdebug, macOS; October 7, 2026, and again on
- * October 8 for the provider-editor list and the save rule of #68), run as
- * `pest tests/Unit/SettingsTest.php --mutate --covered-only
- * --path=admin/class-settings.php --no-cache`. Name the test file: when a
- * mutant child scans tests/Unit itself, Patchwork's stream wrapper fails on the
- * directory read (`readdir(): Argument #1 ... true given`), the child dies
- * before any test, and every mutant is scored as killed. With the floor tests
- * skipped, the named-file run leaves their 6 mutants alive, as it should.
- * The one line no test reaches is the ABSPATH guard, which runs as the file
- * loads. One mutant survives as equivalent: the Value::str() call on the
- * submitted shown_users in sanitize(). The page sends it as a string, and
- * this file is not strict_types, so explode() would convert any other scalar
- * the same way.
+ * Mutation (#112): every mutant of the class is killed by this file or annotated at its line with the
+ * reason it cannot be. Run as `pest tests/Unit/SettingsTest.php --mutate --path=admin/class-settings.php --no-cache`, naming the test
+ * file: when a mutant child scans tests/Unit itself, Patchwork's stream wrapper fails on the directory
+ * read (`readdir(): Argument #1 ... true given`), the child dies before any test, and every mutant is
+ * scored as killed. The Unit suite kills them all; none depends on the Integration suite.
+ *
+ * A dropped (string) cast reaches esc_attr(), esc_html() or wp_strip_all_tags() as an int, null or
+ * false. WordPress documents each as taking a string, and the stand-ins in
+ * tests/Support/StrictEscapeStandIns.php refuse anything else, so that mutant is a TypeError here.
+ *
+ * The ABSPATH guard runs as the file loads, before any test, and is annotated.
  *
  * @see admin/class-settings.php
  */
@@ -30,6 +27,8 @@ use Brain\Monkey\Functions;
 use UAMSWP\MCP\Abilities\Registry;
 use UAMSWP\MCP\Admin\Settings;
 use UAMSWP\MCP\Plugin;
+
+require_once dirname(__DIR__).'/Support/StrictEscapeStandIns.php';
 
 // Plugin::boot() requires the admin classes by path in wp-admin; the autoloader only maps includes/.
 require_once dirname(__DIR__, 2).'/admin/class-settings.php';
@@ -85,6 +84,7 @@ function settings_test_audit_rows(array $rows): object
 function settings_test_render_stubs(bool $can = true, bool $providers = true, bool $users = true): void
 {
     Functions\stubEscapeFunctions();
+    strict_string_stand_ins();
     Functions\when('current_user_can')->alias(static fn ($cap) => $cap === 'manage_options' ? $can : false);
     Functions\when('rest_url')->alias(static fn ($path) => 'https://example.test/wp-json/'.$path);
     Functions\when('settings_fields')->alias(static function ($group): void {

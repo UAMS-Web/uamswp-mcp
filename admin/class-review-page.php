@@ -11,6 +11,8 @@ namespace UAMSWP\MCP\Admin;
 use UAMSWP\MCP\Services\Review_Queue;
 use UAMSWP\MCP\Services\Value;
 
+// Runs as the file loads, before any test starts, so no test covers it.
+// @pest-mutate-ignore: BooleanOrToBooleanAnd
 defined('ABSPATH') || exit;
 
 final class Review_Page
@@ -29,6 +31,8 @@ final class Review_Page
     public static function menu(): void
     {
         $waiting = current_user_can('manage_options') ? Review_Queue::count('held') : 0;
+        // Review_Queue::count() is declared to return int, so the cast changes nothing.
+        // @pest-mutate-ignore: RemoveIntegerCast
         $label = 'AI Changes'.($waiting ? ' <span class="awaiting-mod">'.(int) $waiting.'</span>' : '');
         add_management_page('AI Changes', $label, 'manage_options', self::SLUG, [self::class, 'render']);
     }
@@ -52,6 +56,8 @@ final class Review_Page
 
         $n = Review_Queue::count('held');
         if ($n) {
+            // Review_Queue::count() is declared to return int, so the cast changes nothing.
+            // @pest-mutate-ignore: RemoveIntegerCast
             echo '<div class="notice notice-warning"><p><strong>'.(int) $n.' AI '.($n === 1 ? 'change is' : 'changes are').' waiting for review.</strong> <a href="'.esc_url(self::url()).'">Review in Tools &gt; AI Changes</a></p></div>';
         }
     }

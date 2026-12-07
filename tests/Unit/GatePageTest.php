@@ -11,22 +11,21 @@
  * wp_die() and wp_safe_redirect() stubs throw, so the `exit` after a redirect
  * is never reached and a test reads what was stored before it.
  *
- * Mutation: 210 mutants (Pest 5.3.0 with pest-plugin-mutate 5.0.2, PHP 8.4
- * with Herd's Xdebug, macOS; October 7, 2026), run as `pest
- * tests/Unit/GatePageTest.php --mutate --covered-only
- * --path=admin/class-gate-page.php --no-cache` (name the test file; see
- * SettingsTest). Every killable mutant is dead. Ten survive as equivalent:
+ * Mutation (#112): every mutant of the class is killed by this file or annotated at its line with the
+ * reason it cannot be. Run as `pest tests/Unit/GatePageTest.php --mutate --path=admin/class-gate-page.php --no-cache`, naming the test
+ * file: when a mutant child scans tests/Unit itself, Patchwork's stream wrapper fails on the directory
+ * read (`readdir(): Argument #1 ... true given`), the child dies before any test, and every mutant is
+ * scored as killed. The Unit suite kills them all; none depends on the Integration suite.
  *
- * - The '' defaults of reference_other and reference in handle_write():
- *   absint() turns any non-numeric default into 0, as it does ''.
- * - The Value::int(), Value::float() and (array) conversions in run_compare() on the pending
- *   values: handle_write() stores them as an int, an int, an int, a float and
- *   an array, and the file is not strict_types, so the typed parameters they
- *   reach coerce the same values the conversions would.
- * - Both mutants of the redirect condition in finish(): the page calls
- *   finish() without an error only from run_compare(), which runs on the
- *   page load, never inside the admin_post action, so doing_action() is false
- *   there and the condition cannot change the outcome.
+ * A dropped (string) cast reaches esc_attr(), esc_html() or wp_strip_all_tags() as an int, null or
+ * false. WordPress documents each as taking a string, and the stand-ins in
+ * tests/Support/StrictEscapeStandIns.php refuse anything else, so that mutant is a TypeError here.
+ *
+ * Annotated, not killed: the ABSPATH guard (it runs as the file loads, before any test), and the '' defaults of reference_other and reference in
+ * handle_write(), since absint() turns any non-numeric default into 0, as it does ''. The redirect
+ * condition in finish() and the (array) cast on the stored skipped list are not equivalent: the
+ * page reaches finish() without an error only on the page load, so tests call it directly there, and
+ * a stored single value is one skipped entry.
  *
  * @see admin/class-gate-page.php
  */
@@ -37,6 +36,8 @@ use Brain\Monkey\Functions;
 use UAMSWP\MCP\Admin\Gate_Page;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Provider_Gate;
+
+require_once dirname(__DIR__).'/Support/StrictEscapeStandIns.php';
 
 // Plugin::boot() requires the admin classes by path in wp-admin; the autoloader only maps includes/.
 require_once dirname(__DIR__, 2).'/admin/class-gate-page.php';
@@ -79,6 +80,7 @@ function gate_page_test_wp(array $caps = [], bool $provider_type = true, array $
         define('DAY_IN_SECONDS', 86400);
     }
     Functions\stubEscapeFunctions();
+    strict_string_stand_ins();
     Functions\when('get_post_type_object')->alias(static fn ($type) => $type === 'provider' && $provider_type
         ? (object) ['cap' => (object) ['create_posts' => 'create_providers', 'delete_posts' => 'delete_providers']]
         : null);
@@ -360,6 +362,36 @@ describe('step 2: compare', function (): void {
             ->and($state->audit[0][2]->get_error_message())->toBe('2 difference(s). Phase 0 gate FAILED.');
     });
 
+    it('lists a skipped field stored as one value rather than a list', function (): void {
+        // run_compare() reads the stored skipped list as an array: a single value is one entry, not a TypeError.
+        $state = gate_page_test_wp(posts: [90 => gate_page_test_twin()]);
+        gate_page_test_gate($state);
+        Functions\when('check_admin_referer')->justReturn(1);
+        $state->transients['uamswp_mcp_gate_pending_5'] = [['reference' => 41, 'twin' => 90, 'keep' => false, 'fields' => 3, 'skipped' => 'field x (deprecated)', 'seconds' => 0.0], 3600];
+
+        gate_page_test_run(Gate_Page::on_load(...), [], ['step' => 'compare']);
+
+        expect($state->transients['uamswp_mcp_gate_result_5'][0]['notes'][0])->toBe('Skipped field x (deprecated).');
+    });
+
+    it('does not redirect for a result without an error, even inside the form post', function (): void {
+        // The redirect is for an error found while handling the form post. finish() is private and the page
+        // reaches it without an error only on the page load, so the call is made directly to pin the condition.
+        $state = gate_page_test_wp(doing_write: true);
+        $finish = new ReflectionMethod(Gate_Page::class, 'finish');
+
+        $returned = true;
+        try {
+            $finish->invoke(null, 41, [], 90, 1.0, ['Compared 3 fields.']);
+        } catch (GatePageTestStop $stop) {
+            $returned = $stop->getMessage();
+        }
+
+        expect($returned)->toBeTrue()
+            ->and($state->transients['uamswp_mcp_gate_result_5'][0]['passed'])->toBeTrue()
+            ->and($state->transients['uamswp_mcp_gate_result_5'][0]['error'])->toBe('');
+    });
+
     it('keeps the twin when asked, or reports that it could not be removed', function (bool $keep, mixed $removed, string $note, array $calls): void {
         $state = gate_page_test_wp(posts: [90 => gate_page_test_twin()]);
         gate_page_test_gate($state, removed: $removed);
@@ -440,6 +472,16 @@ describe('render', function (): void {
             ->and($html)->toContain('<option value="41">#41 Smith, Ann (2026-08-01)</option>')
             ->and($html)->toContain('[submit:Run gate]')
             ->and(str_contains($html, 'notice'))->toBeFalse();
+    });
+
+    it('lists a provider whose creation date cannot be read with an empty date', function (): void {
+        gate_page_test_wp();
+        Functions\when('get_posts')->justReturn([(object) ['ID' => 52, 'post_title' => 'Lee, Bo']]);
+        Functions\when('get_the_date')->justReturn(false);
+        Functions\when('wp_nonce_field')->justReturn('');
+        Functions\when('submit_button')->justReturn('');
+
+        expect(gate_page_test_render())->toContain('<option value="52">#52 Lee, Bo ()</option>');
     });
 
     it('stops on stored differences that are not a list, rather than leaving them out', function (): void {
