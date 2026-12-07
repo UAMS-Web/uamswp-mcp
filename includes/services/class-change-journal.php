@@ -22,6 +22,9 @@ defined('ABSPATH') || exit;
 
 final class Change_Journal
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches this
+    // mutant; ChangeJournalTest pins the default through reflection.
+    // @pest-mutate-ignore: FalseToTrue
     private static bool $active = false;
 
     /**
@@ -51,19 +54,35 @@ final class Change_Journal
      * Relevanssi Premium's related-posts cache (2.30.3 on both sites): _relevanssi_related_posts,
      * filled whenever related posts are worked out for a post, including when its edit screen
      * opens (measured on a page, October 8, 2026), and emptied by Relevanssi itself.
+     *
+     * @return string[]
      */
-    const VOLATILE_META = [
-        '_edit_lock',
-        '_edit_last',
-        Audit_Log::META,
-        '_seopress_analysis_data',
-        '_seopress_content_analysis_api',
-        '_seopress_analysis_data_oxygen',
-        '_relevanssi_related_posts',
-    ];
+    private static function volatile_meta(): array
+    {
+        return [
+            '_edit_lock',
+            '_edit_last',
+            Audit_Log::META,
+            '_seopress_analysis_data',
+            '_seopress_content_analysis_api',
+            '_seopress_analysis_data_oxygen',
+            '_relevanssi_related_posts',
+        ];
+    }
 
-    /** VOLATILE_META as 0.5.1 and earlier had it, for fingerprints those versions stored. */
-    private const LEGACY_VOLATILE_META = ['_edit_lock', '_edit_last', Audit_Log::META];
+    /**
+     * volatile_meta() as 0.5.1 and earlier had it, for fingerprints those versions stored.
+     *
+     * @return string[]
+     */
+    private static function legacy_volatile_meta(): array
+    {
+        return [
+            '_edit_lock',
+            '_edit_last',
+            Audit_Log::META,
+        ];
+    }
 
     public static function start(): void
     {
@@ -96,7 +115,7 @@ final class Change_Journal
         self::$active = false;
         $after = [];
         foreach (array_merge(array_keys(self::$before), self::$created) as $id) {
-            $after[(int) $id] = self::fingerprint((int) $id);
+            $after[$id] = self::fingerprint($id);
         }
 
         $out = [
@@ -120,7 +139,7 @@ final class Change_Journal
      */
     public static function on_meta($check, $object_id)
     {
-        self::touch((int) $object_id);
+        self::touch($object_id);
 
         return $check;
     }
@@ -146,7 +165,7 @@ final class Change_Journal
     public static function on_acf($check, $value, $post_id)
     {
         if (is_numeric($post_id)) {
-            self::touch((int) $post_id);
+            self::touch($post_id);
         }
 
         return $check;
@@ -159,9 +178,10 @@ final class Change_Journal
      */
     public static function on_insert($post_id, $post = null, $update = false): void
     {
+        $post_id = (int) $post_id;
         // Revisions are WordPress's own history of the change; undo leaves them.
-        if (self::$active && ! $update && ! isset(self::$before[(int) $post_id]) && ! in_array(get_post_type((int) $post_id), ['revision', 'customize_changeset'], true)) {
-            self::$created[] = (int) $post_id;
+        if (self::$active && ! $update && ! isset(self::$before[$post_id]) && ! in_array(get_post_type($post_id), ['revision', 'customize_changeset'], true)) {
+            self::$created[] = $post_id;
         }
     }
 
@@ -241,14 +261,14 @@ final class Change_Journal
     }
 
     /**
-     * A short hash of a post's current state, for "changed since" checks. VOLATILE_META is left
+     * A short hash of a post's current state, for "changed since" checks. volatile_meta() is left
      * out, and meta rows are compared as a set, with blank rows left out. Opening an edit screen
      * with SEOPress 5.5.1 deletes _seopress_analysis_target_kw and adds it back: with the same
      * value where it had one, and blank where it had none. Neither is a change.
      */
     public static function fingerprint(int $post_id): string
     {
-        return self::hash(self::snapshot($post_id), self::VOLATILE_META, true);
+        return self::hash(self::snapshot($post_id), self::volatile_meta(), true);
     }
 
     /**
@@ -259,8 +279,8 @@ final class Change_Journal
     {
         $s = self::snapshot($post_id);
 
-        return self::hash($s, self::VOLATILE_META, true) === $hash
-            || self::hash($s, self::LEGACY_VOLATILE_META, false) === $hash;
+        return self::hash($s, self::volatile_meta(), true) === $hash
+            || self::hash($s, self::legacy_volatile_meta(), false) === $hash;
     }
 
     /**
@@ -283,7 +303,8 @@ final class Change_Journal
             )
         );
         if ($as_set) {
-            $s['meta'] = array_values(array_filter($s['meta'], static fn (array $m): bool => Value::str($m['meta_value']) !== ''));
+            // usort() below numbers the rows from 0 again.
+            $s['meta'] = array_filter($s['meta'], static fn (array $m): bool => Value::str($m['meta_value']) !== '');
             usort(
                 $s['meta'],
                 // strcmp, not <=>: <=> compares numeric strings as numbers, which is not a total order on strings.

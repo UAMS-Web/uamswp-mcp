@@ -25,9 +25,13 @@ require_once dirname(__DIR__).'/vendor/antecedent/patchwork/Patchwork.php';
  * pointing at a directory that is not a WordPress install: code that requires a
  * core file through ABSPATH fails loudly here, which is the sign it belongs in
  * the Integration suite.
+ *
+ * One directory per process: a test that writes a stand-in core file there and
+ * removes it afterward (PluginBootTest, AuditLogTest) must not remove it from
+ * under a run in another worktree or a parallel mutation child.
  */
 if (! defined('ABSPATH')) {
-    define('ABSPATH', sys_get_temp_dir().'/uamswp-mcp-tests-no-wordpress/');
+    define('ABSPATH', sys_get_temp_dir().'/uamswp-mcp-tests-no-wordpress-'.getmypid().'/');
 }
 
 /*

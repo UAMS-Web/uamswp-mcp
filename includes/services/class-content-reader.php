@@ -17,6 +17,9 @@ defined('ABSPATH') || exit;
 
 final class Content_Reader
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; ContentReaderTest pins the limit at 1500 and 1501 characters.
+    // @pest-mutate-ignore: IncrementInteger, DecrementInteger
     const TRUNCATE = 1500;
 
     /**
@@ -186,7 +189,7 @@ final class Content_Reader
                     'note' => 'Flexible content is read-only through MCP.',
                 ] : null;
             default:
-                return is_scalar($raw) || $raw === null ? $raw : $raw;
+                return $raw;
         }
     }
 
@@ -263,6 +266,9 @@ final class Content_Reader
                         }
                     }
 
+                    // Every key here is a string (expect_string() above), and array_slice() keeps string keys
+                    // whether or not it is asked to, so preserve_keys cannot change the result.
+                    // @pest-mutate-ignore: TrueToFalse
                     $entry['fields'] = $full ? $fields : array_slice($fields, 0, 24, true);
                 } elseif (! empty($b['innerHTML'])) {
                     $entry['text'] = self::text(Value::expect_string($b['innerHTML']));
