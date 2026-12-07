@@ -95,7 +95,7 @@ function media_stubs(string $tmp, int $head_length = 1000): array
     when('wp_delete_file')->alias(static function (...$args) use ($calls): void {
         $calls['wp_delete_file'][] = $args;
     });
-    when('wp_get_attachment_metadata')->justReturn(['width' => '800', 'height' => 600]);
+    when('wp_get_attachment_metadata')->justReturn(['width' => '800', 'height' => '600']);
     when('wp_get_attachment_url')->justReturn('https://example.org/wp-content/uploads/photo.jpg');
     when('get_post_mime_type')->justReturn('image/jpeg');
 
