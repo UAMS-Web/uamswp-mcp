@@ -127,6 +127,12 @@ describe('refusals before anything is fetched', function (): void {
         'not a URL after escaping' => [['url' => 'photo.jpg'], 'photo.jpg'],
     ]);
 
+    it('escapes an empty URL when none is given', function (): void {
+        Functions\expect('esc_url_raw')->once()->with(Mockery::on(static fn (mixed $url): bool => $url === ''))->andReturn('');
+
+        expect(media_error_code(Media::from_url(['alt' => 'A photo'])))->toBe('uamswp_bad_url');
+    });
+
     it('escapes the URL before validating it', function (): void {
         Functions\expect('esc_url_raw')->once()->with('https://example.org/a b.jpg')->andReturn('');
 
@@ -312,9 +318,10 @@ describe('the attachment it saves', function (): void {
         expect($calls['update_post_meta']->getArrayCopy())->toBe([[41, '_wp_attachment_image_alt', '']]);
     });
 
-    it("returns the attachment's ID, URL, size, type and alt text", function (): void {
+    it("returns the attachment's ID as an integer, and its URL, size, type and alt text", function (): void {
         $tmp = media_temp_file(10);
         media_stubs($tmp);
+        when('media_handle_sideload')->justReturn('41');
 
         $result = Media::from_url(['url' => 'https://example.org/photo.jpg', 'alt' => 'A photo']);
         unlink($tmp);

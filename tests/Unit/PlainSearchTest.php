@@ -11,13 +11,16 @@ declare(strict_types=1);
 use Brain\Monkey\Functions;
 use UAMSWP\MCP\Services\Plain_Search;
 
+use function Brain\Monkey\Filters\expectAdded;
+
 require_once __DIR__.'/../Support/WpQueryStandIn.php';
 
 it('tells Relevanssi through its own filter, with both arguments', function (): void {
+    expectAdded('relevanssi_search_ok')->once()->with([Plain_Search::class, 'relevanssi_search_ok'], 10, 2);
+
     Plain_Search::hooks();
 
-    expect(has_filter('relevanssi_search_ok', [Plain_Search::class, 'relevanssi_search_ok']))->toBe(10)
-        ->and(Plain_Search::FLAG)->toBe('uamswp_mcp_plain_search');
+    expect(Plain_Search::FLAG)->toBe('uamswp_mcp_plain_search');
 });
 
 it("lists every status that is not internal, except ACF's acf-disabled, renumbered", function (): void {

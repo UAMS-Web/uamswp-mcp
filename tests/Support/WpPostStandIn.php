@@ -13,7 +13,7 @@ declare(strict_types=1);
 if (! class_exists('WP_Post')) {
     final class WP_Post
     {
-        public int $ID = 0;
+        public mixed $ID = 0;
 
         public string $post_type = 'post';
 

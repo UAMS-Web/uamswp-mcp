@@ -15,6 +15,9 @@ defined('ABSPATH') || exit;
 
 final class Rate_Limiter
 {
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; RateLimiterTest pins the window at 60 seconds, and the bucket and TTL built from it.
+    // @pest-mutate-ignore: IncrementInteger, DecrementInteger
     const WINDOW = 60; // seconds
 
     public static function check(string $ability, bool $is_write): true|WP_Error

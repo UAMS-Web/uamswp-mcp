@@ -43,7 +43,7 @@ describe('term()', function (): void {
     });
 
     it('finds a term by ID, numeric string included', function (mixed $ref): void {
-        Functions\expect('get_term')->once()->with(5, 'category')->andReturn(new WP_Term(['term_id' => '5']));
+        Functions\expect('get_term')->once()->with(Mockery::on(static fn (mixed $id): bool => $id === 5), 'category')->andReturn(new WP_Term(['term_id' => '5']));
 
         expect((new Reference_Resolver)->term('category', $ref))->toBe(5);
     })->with([5, '5']);
@@ -60,7 +60,7 @@ describe('term()', function (): void {
     ]);
 
     it('finds a term by its slug first, from the trimmed reference', function (): void {
-        Functions\expect('get_term_by')->once()->with('slug', 'slug:Cardiology', 'category')->andReturn(new WP_Term(['term_id' => 11]));
+        Functions\expect('get_term_by')->once()->with('slug', 'slug:Cardiology', 'category')->andReturn(new WP_Term(['term_id' => '11']));
 
         expect((new Reference_Resolver)->term('category', '  Cardiology '))->toBe(11);
     });
@@ -120,7 +120,7 @@ describe('post()', function (): void {
     });
 
     it('finds a post by ID, of an allowed type', function (array $types, mixed $ref): void {
-        Functions\expect('get_post')->once()->with(21)->andReturn(new WP_Post(['ID' => 21, 'post_type' => 'page']));
+        Functions\expect('get_post')->once()->with(Mockery::on(static fn (mixed $id): bool => $id === 21))->andReturn(new WP_Post(['ID' => '21', 'post_type' => 'page']));
 
         expect((new Reference_Resolver)->post($types, $ref))->toBe(21);
     })->with([
@@ -165,6 +165,19 @@ describe('post()', function (): void {
             $base + ['title' => 'Heart care'],
             $base + ['s' => 'Heart care'],
         ]);
+    });
+
+    it('drops empty types and renumbers the rest before querying', function (): void {
+        $types = [];
+        when('get_posts')->alias(static function (array $args) use (&$types): array {
+            $types[] = $args['post_type'];
+
+            return [];
+        });
+
+        (new Reference_Resolver)->post(['', 'page', '', 'kb'], 'Heart care');
+
+        expect($types)->toBe([['page', 'kb'], ['page', 'kb'], ['page', 'kb']]);
     });
 
     it('searches every type when none is given', function (): void {
@@ -244,7 +257,7 @@ describe('post()', function (): void {
 
 describe('attachment()', function (): void {
     it('takes an ID that is an attachment', function (mixed $ref): void {
-        Functions\expect('get_post_type')->once()->with(41)->andReturn('attachment');
+        Functions\expect('get_post_type')->once()->with(Mockery::on(static fn (mixed $id): bool => $id === 41))->andReturn('attachment');
 
         expect((new Reference_Resolver)->attachment($ref))->toBe(41);
     })->with([41, '41']);
@@ -286,7 +299,7 @@ describe('attachment()', function (): void {
 
 describe('user()', function (): void {
     it('takes an ID with a user behind it', function (mixed $ref): void {
-        Functions\expect('get_userdata')->once()->with(7)->andReturn((object) ['ID' => 7]);
+        Functions\expect('get_userdata')->once()->with(Mockery::on(static fn (mixed $id): bool => $id === 7))->andReturn((object) ['ID' => 7]);
 
         expect((new Reference_Resolver)->user($ref))->toBe(7);
     })->with([7, '7']);
