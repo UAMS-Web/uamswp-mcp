@@ -1,44 +1,82 @@
-# RUN_REMOTE_CI: budget kill-switch.
-# GitHub Actions minutes bill at the organization level, one pool shared by
-# every UAMS-Web repository, and only private repositories consume them. This
-# repository is private. Every job below is gated on
-# `if: vars.RUN_REMOTE_CI != 'false'`: with the variable set to `false` the jobs
-# report `skipped` and consume no runner minutes; unset, or any other value,
-# runs them as before.
-#
-# While the switch is off, the local CI runner (.claude/skills/local-ci/) is
-# the whole gate, not a fallback. Its verdict is posted on the pull request.
 name: CI
-on: [push, pull_request]
+
+# cspell:ignore phpcs
+
+# This workflow calls the shared job chain in UAMS-Web/uams-ci-workflows and adds the two things
+# the chain does not run: the WordPress Integration suite (a MySQL service and a WordPress
+# download, `integration` below) and the `CI` job a ruleset can require. The chain's own jobs
+# report as `checks / <job name> (<operating system>)`.
+#
+# Template: .claude/skills/code-quality/templates/ci.yml in UAMS-Web/uams-claude-skills.
+# The pinned reference: `uses:` names the commit the release tag `v0.26.0` points to, with the tag
+# in a comment, never a branch, so a change to the shared chain reaches this repository only when
+# the commit here moves. Read a tag's commit with
+# `git ls-remote <repository> 'refs/tags/vX.Y.Z' 'refs/tags/vX.Y.Z^{}'`: the `^{}` line when the
+# tag is annotated, the only line when it is not.
+#
+# RUN_REMOTE_CI: budget kill-switch. Every job is gated on `vars.RUN_REMOTE_CI != 'false'`: with the
+# variable set to `false` the jobs report `skipped` and consume no runner minutes; unset, or any
+# other value, runs them. `pr-body-checks.yml` carries the same gate. The aggregate `CI` job is
+# gated too, because an ungated one fails every pull request while the switch is off. A skipped
+# run is not a passing run: nothing has checked the pull request while the switch is off, and
+# the local CI runner (.claude/skills/local-ci/) is then the whole gate.
+#
+# What the chain does not carry from the plugin's earlier job list: the Integration suite stays
+# here as a plain job and is listed in the `needs:` of `CI`. Everything else maps to a chain job:
+# `lint` to `pint`, `phpcs` and `phpstan` (and `rector`), `composer test:unit` to `pest`,
+# `lint-floor` to `floor-lint`, the Composer-script `php -l` pass to `dev-lint`, and the
+# changed-tests report to `changed-tests`. Mutation is off (`mutate: false`); the manual
+# `mutation.yml` workflow measures it until its own ticket turns the chain's job on.
+#
+# Keep the `needs:` of `CI` naming every job in this file other than `CI` itself; the
+# `aggregate-needs` job of the chain fails when a job is left out.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  # Lets the workflow be run on demand against a branch.
+  workflow_dispatch:
+
+# A new push to a pull request cancels that pull request's stale run. Every other run (a push to
+# the default branch, a manual run) gets a group of its own, keyed on the commit, so a later push
+# never cancels it: a shared push group would let a merge landing during a long run cancel the
+# previous merge's run before it started a job.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 # No job writes to the repository, comments, or reads another resource through the token: checkout
 # needs contents: read, and nothing else here uses GITHUB_TOKEN.
 permissions:
   contents: read
+
 jobs:
-  lint:
-    runs-on: ubuntu-latest
+  checks:
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
-    steps:
-      - uses: actions/checkout@v4
-      # PHP 8.4, the development PHP: config.platform.php is 8.4.27, and 8.4.1 or newer is what Pest 5's PHPUnit 13 needs.
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.4', tools: composer }
-      - run: composer install --no-interaction --prefer-dist
-      - run: find . -name '*.php' -not -path './vendor/*' -not -path './tests/Integration/vendor/*' -print0 | xargs -0 -n1 php -l
-      - run: composer lint
-      - run: composer stan
-      - run: composer test:unit
-  lint-floor:
-    runs-on: ubuntu-latest
-    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
-    if: vars.RUN_REMOTE_CI != 'false'
-    steps:
-      - uses: actions/checkout@v4
-      # PHP 8.2, the supported floor: every shipped file must parse on it. tests/ runs only on 8.4.
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.2' }
-      - run: find . -name '*.php' -not -path './vendor/*' -not -path './tests/*' -print0 | xargs -0 -n1 php -l
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@51e0e06d7d3b5d59f73d0915e9be0ce5263e69a2 # v0.26.0
+    with:
+      # The plugin has no mutation job in the chain yet; the manual mutation.yml measures it.
+      mutate: false
+      # The Unit suite is its own Composer script; the Integration suite is the `integration` job below.
+      pest-command: composer test:unit
+      # Every shipped PHP file must parse on the supported floor (the plugin requires PHP 8.2).
+      floor-lint: true
+      floor-lint-php: '8.2'
+      floor-lint-command: find uamswp-mcp.php includes admin -name '*.php' -print0 | xargs -0 -n1 php -l
+      # The GitHub download holds only what the plugin runs (.gitattributes keep-list).
+      download-archive: true
+      download-archive-command: node .claude/skills/download-archive-check/check-download-archive.mjs
+      # WordPress.Security sniffs (phpcs.xml.dist), the plugin's `lint` script.
+      phpcs: true
+      phpcs-command: composer lint
+      # `php -l` under the development PHP over every PHP file but the Integration suite's vendor tree.
+      dev-lint: true
+      dev-lint-exclude: tests/Integration/vendor
+      # Reports how a pull request's changed Unit tests fare against the base branch's source.
+      changed-tests: true
+      changed-tests-paths: tests/Unit tests/Support
+
   integration:
     runs-on: ubuntu-latest
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
@@ -73,19 +111,28 @@ jobs:
       # so the tests that need them skip here; run bin/run-tests.sh locally for those.
       - run: curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip && unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
       - run: composer test:integration
-  changed-tests:
-    # Reports how a pull request's changed test files fare against the base branch's source.
-    # It never judges the result; only a comparison that could not run fails the job.
-    name: Changed tests against base
+
+  # The one check a ruleset requires from this workflow. Keep `needs:` naming the call and every
+  # plain job above; the chain's `aggregate-needs` job checks it.
+  ci:
+    name: CI
+    needs: [checks, integration]
+    # Gated like the jobs it reads: see the RUN_REMOTE_CI note in the header.
+    if: always() && vars.RUN_REMOTE_CI != 'false'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
-    if: vars.RUN_REMOTE_CI != 'false'
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - uses: shivammathur/setup-php@v2
-        with: { php-version: '8.4', tools: composer }
-      # Unit tests only: the Integration suite needs WordPress. The script installs its own dependencies.
-      - run: node .claude/skills/pest-testing/scripts/changed-tests-against-base.mjs --tests tests/Unit --tests tests/Support
+      # `skipped` and `cancelled` fail as well as `failure`: a job that did not run proved nothing.
+      - name: Every needed job succeeded
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Needed job results: $RESULTS"
+          # An empty list (an emptied `needs:`, a dropped `env:`) would run no iterations and pass having read nothing.
+          if [ -z "$RESULTS" ]; then echo "::error::No needed job results to read"; exit 1; fi
+          for result in $RESULTS; do
+            if [ "$result" != "success" ]; then
+              echo "::error::A needed job reported $result"
+              exit 1
+            fi
+          done
