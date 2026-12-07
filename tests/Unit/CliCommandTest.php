@@ -8,17 +8,13 @@
  * WP_CLI is a recording stand-in (tests/Support/WpCliStandIn.php); Registry,
  * Provider_Gate and Audit_Log are replaced with Patchwork.
  *
- * Mutation: 203 mutants (Pest 5.3.0 with pest-plugin-mutate 5.0.2, PHP 8.4
- * with Herd's Xdebug, macOS; October 8, 2026), run as `pest
- * tests/Unit/CliCommandTest.php --mutate --covered-only
- * --path=includes/cli/class-command.php --no-cache` (name the test file; see
- * SettingsTest). Every killable mutant is dead. Six survive as equivalent,
- * all on what WP_CLI::runcommand() returns and compare-provider prints: the
- * (string) casts on stdout and stderr and the (int) casts on return_code
- * (WP-CLI's ProcessRun always holds a string and an int), and the (array)
- * casts on notes and diffs (compare-provider prints both as JSON arrays).
- * The exit(1) after an ability error is never reached here: the stand-in's
- * error() throws even when told not to exit.
+ * Mutation (#116): every mutant of the class is killed by this file or annotated at its line. Run as
+ * `pest tests/Unit/CliCommandTest.php --mutate --path=includes/cli/class-command.php --no-cache`
+ * (name the test file; see SettingsTest). The (string) casts on wp_json_encode() are pinned by tests
+ * where it returns false, and the (array) casts on notes and diffs by a compare process that prints
+ * each as a single value. The exit status after an ability error is annotated: it cannot be read
+ * from inside the process that exits, and the stand-in's error() throws first even when told not
+ * to exit.
  *
  * @see includes/cli/class-command.php
  */
@@ -188,6 +184,25 @@ describe('run', function (): void {
         expect($error)->toBe("{\n    \"code\": \"uamswp_bad\",\n    \"message\": \"Bad input.\",\n    \"data\": {\n        \"field\": \"title\"\n    }\n}")
             ->and($exit)->toBeFalse();
     });
+    it('prints an empty line when the result cannot be encoded as JSON', function (): void {
+        Functions\when('wp_get_ability')->justReturn(cli_test_ability(['ok' => true]));
+        Functions\when('wp_json_encode')->justReturn(false);
+
+        (new Command)->run(['create-page'], ['user' => '7']);
+
+        expect(cli_test_calls('line'))->toBe([['line', '']]);
+    });
+
+    it('reports an empty error when an ability error cannot be encoded as JSON', function (): void {
+        Functions\when('wp_get_ability')->justReturn(cli_test_ability(new WP_Error('uamswp_bad', 'Bad input.')));
+        Functions\when('wp_json_encode')->justReturn(false);
+
+        [$error, $exit] = cli_test_run(fn () => (new Command)->run(['create-page'], ['user' => '7']));
+
+        expect($error)->toBe('')
+            ->and($exit)->toBeFalse();
+    });
+
     it('adds the reason to a refusal, which WordPress replaces with its own message on this path', function (): void {
         Functions\when('wp_get_ability')->justReturn(cli_test_ability(new WP_Error('ability_invalid_permissions', 'Ability "uamswp/update-page" does not have necessary permission.')));
         $asked = [];
@@ -386,6 +401,36 @@ describe('diff-provider', function (): void {
             ->and(WP_CLI::$commands)->toBe([]);
     });
 
+    it('reports an empty error when the writer error data cannot be encoded as JSON', function (): void {
+        Patchwork\redefine([Provider_Gate::class, 'write_twin'], fn (int $ref, array $input) => new WP_Error('uamswp_invalid', 'Invalid.', ['errors' => [['field' => 'x']]]));
+        Functions\when('wp_json_encode')->justReturn(false);
+
+        [$error] = cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+
+        expect($error)->toBe('');
+    });
+
+    it('names no title when the reference has gone since the check', function (): void {
+        Functions\when('get_post')->justReturn(null);
+        cli_test_compare(0, ['diffs' => [], 'notes' => []]);
+        WP_CLI::$runner = (object) ['config' => []];
+
+        cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+
+        expect(array_column(cli_test_calls('log'), 1))->toContain('Writing twin of #41 () with 2 fields …');
+    });
+
+    it('reads notes and differences printed as single values as one entry each', function (): void {
+        cli_test_compare(0, ['diffs' => 'physician_npi', 'notes' => 'Compared 2 fields.']);
+        WP_CLI::$runner = (object) ['config' => []];
+
+        [$error] = cli_test_run(fn () => (new Command)->diff_provider([], ['user' => '7', 'reference' => '41']));
+
+        expect($error)->toBe('1 difference(s). Phase 0 gate FAILED.')
+            ->and(array_column(cli_test_calls('log'), 1))->toContain('Compared 2 fields.')
+            ->and(cli_test_calls('format_items'))->toBe([['format_items', 'table', ['physician_npi'], ['what', 'reference', 'twin']]]);
+    });
+
     it('says why when the writer error carries no data', function (): void {
         Patchwork\redefine([Provider_Gate::class, 'write_twin'], fn (int $ref, array $input) => new WP_Error('uamswp_no_post', 'No provider 41.'));
 
@@ -403,6 +448,16 @@ describe('compare-provider, audit and install', function (): void {
         (new Command)->compare_provider([], ['reference' => '41', 'twin' => '90']);
 
         expect(WP_CLI::$calls)->toBe([['line', '{"diffs":[],"notes":["41\/90"]}']]);
+    });
+
+    it('prints an empty line when the comparison cannot be encoded as JSON', function (): void {
+        Functions\when('get_post_type')->alias(static fn ($id) => in_array($id, [41, 90], true) ? 'provider' : 'page');
+        Patchwork\redefine([Provider_Gate::class, 'compare'], fn (int $ref, int $twin): array => ['diffs' => [], 'notes' => []]);
+        Functions\when('wp_json_encode')->justReturn(false);
+
+        (new Command)->compare_provider([], ['reference' => '41', 'twin' => '90']);
+
+        expect(WP_CLI::$calls)->toBe([['line', '']]);
     });
 
     it('refuses a missing ID rather than reading it as some post', function (array $assoc): void {

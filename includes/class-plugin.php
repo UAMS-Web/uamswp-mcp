@@ -20,6 +20,8 @@ use UAMSWP\MCP\Services\Review_Queue;
 use UAMSWP\MCP\Services\Value;
 use WP\MCP\Core\McpAdapter;
 
+// Runs as the file loads, before any test starts, so no test covers it.
+// @pest-mutate-ignore: BooleanOrToBooleanAnd
 defined('ABSPATH') || exit;
 
 /**
