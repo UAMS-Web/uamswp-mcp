@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 /**
  * Settings screen: allowed users, enabled categories, rate limits, audit viewer.
  */

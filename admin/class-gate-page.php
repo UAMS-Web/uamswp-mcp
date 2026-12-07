@@ -1,4 +1,6 @@
 <?php
+
+declare(strict_types=1);
 /**
  * Tools > UAMSWP MCP Gate: the Phase 0 gate (the same test as `wp uamswp-mcp diff-provider`)
  * for servers without a command line.
