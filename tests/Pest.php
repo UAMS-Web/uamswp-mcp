@@ -3,8 +3,8 @@
 /**
  * Pest configuration, for the Unit suite.
  *
- * The Integration suite is class-based PHPUnit 9.6 under tests/Integration, run
- * from its own Composer setup; Pest never loads it.
+ * The Integration suite is class-based PHPUnit 11.5 under tests/Integration, run
+ * by its own Composer setup's Pest 3.8; this file never loads it.
  */
 
 declare(strict_types=1);

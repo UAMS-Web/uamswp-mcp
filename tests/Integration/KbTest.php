@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Abilities\Kb;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 use WP_Error;
@@ -94,9 +95,7 @@ final class KbTest extends IntegrationTestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider permissions
-	 */
+	#[DataProvider('permissions')]
 	public function test_who_may_use_each_tool( string $tool, string $role, bool $own, bool $allowed ): void {
 		$user = self::factory()->user->create( array( 'role' => $role ) );
 		$post = $this->article( 'Someone else', 'draft' );
@@ -108,7 +107,7 @@ final class KbTest extends IntegrationTestCase {
 		$this->assertSame( $allowed, (bool) Kb::definitions()[ $tool ]['permission']( array( 'post_id' => $post ) ) );
 	}
 
-	public function permissions(): array {
+	public static function permissions(): array {
 		return array(
 			'create: contributor'        => array( 'create-kb-article', 'contributor', false, true ),
 			'create: subscriber'         => array( 'create-kb-article', 'subscriber', false, false ),
@@ -193,9 +192,8 @@ final class KbTest extends IntegrationTestCase {
 
 	/**
 	 * An unknown topic or related article is refused before anything is saved (#54).
-	 *
-	 * @dataProvider unknown_references
 	 */
+	#[DataProvider('unknown_references')]
 	public function test_an_unknown_topic_or_related_article_creates_nothing( array $in, string $code ): void {
 		$this->article( 'Known' );
 		$before = wp_count_posts( 'kb' );
@@ -208,7 +206,7 @@ final class KbTest extends IntegrationTestCase {
 		$this->assertSame( array(), get_posts( array( 'post_type' => 'kb', 'title' => 'New article', 'post_status' => 'any' ) ) );
 	}
 
-	public function unknown_references(): array {
+	public static function unknown_references(): array {
 		return array(
 			'topic'                   => array( array( 'topics' => array( 'No such topic' ) ), 'uamswp_ambiguous_term' ),
 			'related article'         => array( array( 'related_articles' => array( 999999 ) ), 'uamswp_no_post' ),

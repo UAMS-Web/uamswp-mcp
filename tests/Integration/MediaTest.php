@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Services\Media;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
 use WP_Error;
@@ -123,7 +124,7 @@ final class MediaTest extends IntegrationTestCase {
 	/**
 	 * @return array<string, array{0: ?string}>
 	 */
-	public function not_urls(): array {
+	public static function not_urls(): array {
 		return array(
 			'empty'       => array( '' ),
 			'missing'     => array( null ),
@@ -132,9 +133,7 @@ final class MediaTest extends IntegrationTestCase {
 		);
 	}
 
-	/**
-	 * @dataProvider not_urls
-	 */
+	#[DataProvider('not_urls')]
 	public function test_refuses_an_address_that_is_not_a_url_before_any_request( ?string $url ): void {
 		self::login();
 
@@ -169,7 +168,7 @@ final class MediaTest extends IntegrationTestCase {
 	/**
 	 * @return array<string, array{0: array<string, mixed>}>
 	 */
-	public function missing_alt(): array {
+	public static function missing_alt(): array {
 		return array(
 			'missing'          => array( array() ),
 			'whitespace'       => array( array( 'alt' => "  \t " ) ),
@@ -183,10 +182,9 @@ final class MediaTest extends IntegrationTestCase {
 	}
 
 	/**
-	 * @dataProvider missing_alt
-	 *
 	 * @param array<string, mixed> $args
 	 */
+	#[DataProvider('missing_alt')]
 	public function test_requires_alt_text_unless_the_image_is_marked_decorative( array $args ): void {
 		self::login();
 
@@ -296,16 +294,14 @@ final class MediaTest extends IntegrationTestCase {
 	 *
 	 * @return array<string, array{0: int, 1: bool}>
 	 */
-	public function sizes_without_a_length(): array {
+	public static function sizes_without_a_length(): array {
 		return array(
 			'at the limit'       => array( Media::MAX_BYTES, true ),
 			'one byte over it'   => array( Media::MAX_BYTES + 1, false ),
 		);
 	}
 
-	/**
-	 * @dataProvider sizes_without_a_length
-	 */
+	#[DataProvider('sizes_without_a_length')]
 	public function test_checks_the_downloaded_file_when_no_content_length_is_sent( int $size, bool $within ): void {
 		self::login();
 		$temp  = null;

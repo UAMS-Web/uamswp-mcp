@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Content_Reader;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
@@ -120,9 +121,7 @@ final class ContentReaderTest extends IntegrationTestCase {
 		}
 	}
 
-	/**
-	 * @dataProvider visibility
-	 */
+	#[DataProvider('visibility')]
 	public function test_unpublished_posts_are_shown_only_to_people_who_can_edit_them( string $role, string $status, bool $shown ): void {
 		$author = self::factory()->user->create( array( 'role' => 'administrator' ) );
 		$id     = self::factory()->post->create( array( 'post_status' => $status, 'post_author' => $author ) );
@@ -139,7 +138,7 @@ final class ContentReaderTest extends IntegrationTestCase {
 		}
 	}
 
-	public function visibility(): array {
+	public static function visibility(): array {
 		return array(
 			'subscriber, published' => array( 'subscriber', 'publish', true ),
 			'subscriber, draft'     => array( 'subscriber', 'draft', false ),
@@ -316,14 +315,12 @@ final class ContentReaderTest extends IntegrationTestCase {
 		$this->assertSame( trim( str_repeat( 'w ', 800 ) ), Content_Reader::read( $id, true )['fields']['long'] );
 	}
 
-	/**
-	 * @dataProvider texts
-	 */
+	#[DataProvider('texts')]
 	public function test_text_is_stripped_collapsed_and_cut( string $html, bool $full, $expected ): void {
 		$this->assertSame( $expected, Content_Reader::text( $html, $full ) );
 	}
 
-	public function texts(): array {
+	public static function texts(): array {
 		$at  = str_repeat( 'é', 1500 );
 		$one = str_repeat( 'é', 1501 );
 

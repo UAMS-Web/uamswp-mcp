@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Plugin;
 use UAMSWP\MCP\Services\Audit_Log;
 use UamswpMcp\Tests\Support\IntegrationTestCase;
@@ -52,9 +53,7 @@ final class AuditLogTest extends IntegrationTestCase {
 		return Audit_Log::recent( 50, $this->user );
 	}
 
-	/**
-	 * @dataProvider outcomes
-	 */
+	#[DataProvider('outcomes')]
 	public function test_each_outcome_is_recorded_as_such( array $input, $result, string $outcome, string $message ): void {
 		Audit_Log::record( 'uamswp/update-page', $input, $result, 0.25 );
 
@@ -67,7 +66,7 @@ final class AuditLogTest extends IntegrationTestCase {
 		$this->assertEqualsWithDelta( time(), strtotime( $row['created_at'] . ' UTC' ), 5 );
 	}
 
-	public function outcomes(): array {
+	public static function outcomes(): array {
 		return array(
 			'ok'      => array( array( 'title' => 'T' ), array( 'post_id' => 0 ), 'ok', '' ),
 			'error'   => array( array( 'title' => 'T' ), new WP_Error( 'x', 'Bad title.' ), 'error', 'Bad title.' ),
@@ -134,9 +133,7 @@ final class AuditLogTest extends IntegrationTestCase {
 		$this->assertSame( '_uamswp_mcp_origin', Audit_Log::META );
 	}
 
-	/**
-	 * @dataProvider unmarked
-	 */
+	#[DataProvider('unmarked')]
 	public function test_errors_reads_and_previews_leave_no_mark( string $ability, array $input, bool $error ): void {
 		$post   = self::factory()->post->create();
 		$result = $error ? new WP_Error( 'x', 'No.' ) : array( 'post_id' => $post );
@@ -146,7 +143,7 @@ final class AuditLogTest extends IntegrationTestCase {
 		$this->assertSame( '', get_post_meta( $post, Audit_Log::META, true ) );
 	}
 
-	public function unmarked(): array {
+	public static function unmarked(): array {
 		return array(
 			'error'    => array( 'uamswp/update-page', array(), true ),
 			'get tool' => array( 'uamswp/get-content', array(), false ),

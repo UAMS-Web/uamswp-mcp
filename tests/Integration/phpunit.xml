@@ -5,14 +5,14 @@
          colors="true"
          failOnWarning="true"
          failOnRisky="true"
+         failOnNotice="true"
          beStrictAboutOutputDuringTests="true">
     <!--
-        The Integration suite, on PHPUnit 9.6 from this directory's own Composer setup,
-        because WordPress' test suite supports PHPUnit 9 only. Paths here are relative
-        to this file. Run it from the repository root with `composer test:integration`.
-
-        PHPUnit 9 names the coverage block <coverage><include>; PHPUnit 10 and later,
-        and the root's Pest, name it <source><include>.
+        The Integration suite, on PHPUnit 11.5 under Pest 3.8 from this directory's own
+        Composer setup (#128). Pest 5, which the root runs, needs PHPUnit 13, and
+        yoast/phpunit-polyfills, which WordPress' test bootstrap requires, stops at
+        PHPUnit 12. Paths here are relative to this file. Run it from the repository
+        root with `composer test:integration`.
     -->
     <testsuites>
         <testsuite name="Integration">
@@ -20,11 +20,11 @@
             <exclude>./vendor</exclude>
         </testsuite>
     </testsuites>
-    <coverage>
+    <source>
         <include>
             <directory suffix=".php">../../admin</directory>
             <directory suffix=".php">../../includes</directory>
             <file>../../uamswp-mcp.php</file>
         </include>
-    </coverage>
+    </source>
 </phpunit>

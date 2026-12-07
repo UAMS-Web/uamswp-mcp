@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Change_Journal;
 use UAMSWP\MCP\Services\Review_Queue;
@@ -62,16 +63,14 @@ final class ReviewQueueTest extends IntegrationTestCase {
 		return array_values( wp_list_pluck( Audit_Log::recent( 50, $user ), 'ability' ) );
 	}
 
-	/**
-	 * @dataProvider holdable_abilities
-	 */
+	#[DataProvider('holdable_abilities')]
 	public function test_only_write_tools_that_reach_live_content_are_held( string $ability, bool $held ): void {
 		$live = $this->page( 'publish' );
 
 		$this->assertSame( $held ? array( $live ) : array(), Review_Queue::live_targets( $ability, array( 'post_id' => $live ) ) );
 	}
 
-	public function holdable_abilities(): array {
+	public static function holdable_abilities(): array {
 		return array(
 			'update-page'        => array( 'uamswp/update-page', true ),
 			'update-provider'    => array( 'uamswp/update-provider', true ),

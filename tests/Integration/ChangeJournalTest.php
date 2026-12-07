@@ -2,6 +2,7 @@
 
 namespace UamswpMcp\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use UAMSWP\MCP\Services\Audit_Log;
 use UAMSWP\MCP\Services\Change_Journal;
 use UAMSWP\MCP\Services\Review_Queue;
@@ -56,9 +57,7 @@ final class ChangeJournalTest extends IntegrationTestCase {
 		return md5( (string) wp_json_encode( $s ) );
 	}
 
-	/**
-	 * @dataProvider caches
-	 */
+	#[DataProvider('caches')]
 	public function test_a_cache_written_or_deleted_on_its_own_is_not_a_change( string $key ): void {
 		$id = $this->page();
 		add_post_meta( $id, $key, array( 'score' => 1 ) );
@@ -70,7 +69,7 @@ final class ChangeJournalTest extends IntegrationTestCase {
 		$this->assertSame( $hash, Change_Journal::fingerprint( $id ), 'deleted' );
 	}
 
-	public function caches(): array {
+	public static function caches(): array {
 		return array(
 			'_seopress_analysis_data'        => array( '_seopress_analysis_data' ),
 			'_seopress_content_analysis_api' => array( '_seopress_content_analysis_api' ),
@@ -166,9 +165,7 @@ final class ChangeJournalTest extends IntegrationTestCase {
 		$this->assertFalse( Change_Journal::unchanged( $id, md5( 'something else' ) ) );
 	}
 
-	/**
-	 * @dataProvider post_types
-	 */
+	#[DataProvider('post_types')]
 	public function test_undo_goes_ahead_after_the_edit_screen_rewrote_its_caches( string $type ): void {
 		if ( ! post_type_exists( $type ) ) {
 			$this->markTestSkipped( "Needs the {$type} post type." );
@@ -195,7 +192,7 @@ final class ChangeJournalTest extends IntegrationTestCase {
 		$this->assertSame( array( $id ), Review_Queue::changed_since( $change ) );
 	}
 
-	public function post_types(): array {
+	public static function post_types(): array {
 		return array(
 			'page'     => array( 'page' ),
 			'provider' => array( 'provider' ),

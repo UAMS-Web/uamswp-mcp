@@ -44,7 +44,7 @@ See `AGENTS.md` and `docs/`.
 
 ## Tests
 
-Two suites, each in its own process and its own Composer setup: `tests/Unit` runs on Pest 5 from the root and needs no WordPress and no database (WordPress functions are mocked with Brain Monkey); `tests/Integration` runs on PHPUnit 9.6 from `tests/Integration/composer.json` and boots WordPress through `wp-phpunit`. WordPress' test suite supports PHPUnit 9 only, and Pest 5 needs PHPUnit 13, so the two cannot share one `vendor/`.
+Two suites, each in its own process and its own Composer setup: `tests/Unit` runs on Pest 5 from the root and needs no WordPress and no database (WordPress functions are mocked with Brain Monkey); `tests/Integration` runs on Pest 3.8 (PHPUnit 11.5) from `tests/Integration/composer.json` and boots WordPress through `wp-phpunit`. Pest 5 needs PHPUnit 13, and `yoast/phpunit-polyfills`, which WordPress' test bootstrap requires, stops at PHPUnit 12, so the two cannot share one `vendor/`.
 
 ```bash
 composer install

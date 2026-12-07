@@ -46,7 +46,7 @@
             "@test:integration"
         ],
         "test:unit": "pest",
-        "test:integration": "@php tests/Integration/vendor/bin/phpunit --configuration tests/Integration/phpunit.xml",
+        "test:integration": "@php tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml",
         "refactor": "rector",
         "refactor:sweep": "rector --clear-cache --config=rector-sweep.php",
         "test:refactor": "rector --dry-run",
@@ -57,10 +57,10 @@
     "scripts-descriptions": {
         "post-install-cmd": "Point core.hooksPath at .githooks so the pre-commit guard runs in this clone.",
         "post-update-cmd": "Point core.hooksPath at .githooks so the pre-commit guard runs in this clone.",
-        "setup:integration": "Install the Integration suite's own Composer setup in tests/Integration (PHPUnit 9.6, wp-phpunit, the polyfills).",
+        "setup:integration": "Install the Integration suite's own Composer setup in tests/Integration (Pest 3.8 on PHPUnit 11.5, wp-phpunit, the polyfills).",
         "test": "Run both suites, each in its own process, so the Unit suite never sees WordPress.",
         "test:unit": "Run the Pest suite that needs no WordPress and no database.",
-        "test:integration": "Run the PHPUnit 9.6 suite that boots WordPress through wp-phpunit against the test database."
+        "test:integration": "Run the Pest 3.8 suite (PHPUnit 11.5) that boots WordPress through wp-phpunit against the test database."
     },
     "autoload-dev": {
         "psr-4": {
