@@ -838,3 +838,28 @@ it('returns the error wp_update_post gives', function (): void {
 
     expect($r['result'])->toBe($error);
 });
+
+it('replays a match whose stored post cannot be read as the error it is, with the replay flag', function (): void {
+    Functions\when('sanitize_text_field')->alias(static fn (string $s): string => 'S('.$s.')');
+    Functions\when('get_posts')->justReturn([41]);
+    Patchwork\redefine([Content_Reader::class, 'read'], static fn (int $id): WP_Error => new WP_Error('uamswp_no_post', 'Gone.'));
+
+    $out = Content::write('page', 0, ['client_token' => 'tok']);
+
+    expect($out['idempotent_replay'])->toBeTrue();
+});
+
+it('takes a single section, category, tag or field as a list of one', function (): void {
+    $calls = [];
+    content_compiler($calls);
+    Patchwork\redefine([Reference_Resolver::class, 'term'], function (string $taxonomy, mixed $ref): int {
+        return 10;
+    });
+
+    $r = content_write('post', 0, ['sections' => 'prose', 'categories' => 'News', 'tags' => 'one', 'fields' => 'x']);
+
+    expect($calls[0][0])->toBe(['prose'])
+        ->and($r['args']['post']['post_category'])->toBe([10])
+        ->and($r['args']['post']['tags_input'])->toBe(['S(one)'])
+        ->and($r['args']['fields'])->toBe(['x']);
+});

@@ -152,7 +152,7 @@ it('lists the audit log with the limit asked for, or fifty', function (): void {
  *
  * @return array<mixed>
  */
-function discovery_describe(bool $acf = true, array $integrations = [], array $caps = []): array
+function discovery_describe(bool $acf = true, array $integrations = [], array $caps = [], array $empty_options = ['uamswp_institute']): array
 {
     $plugin = new Plugin;
     $reflection = new ReflectionProperty(Plugin::class, 'instance');
@@ -161,7 +161,7 @@ function discovery_describe(bool $acf = true, array $integrations = [], array $c
     Patchwork\redefine([Registry::class, 'active_categories'], static fn (): array => ['discovery', 'content']);
     Patchwork\redefine([Block_Compiler::class, 'acf_block_names'], static fn (): array => ['cta', 'action-bar']);
     if ($acf) {
-        Functions\when('get_field')->alias(static fn (string $name, string $where): string => $name === 'uamswp_institute' ? '' : $where.':'.$name);
+        Functions\when('get_field')->alias(static fn (string $name, string $where): string => in_array($name, $empty_options, true) ? '' : $where.':'.$name);
         Functions\when('acf_get_setting')->alias(static fn (string $s): string => 'acf-'.$s);
     }
 
@@ -247,7 +247,7 @@ it('states the rules, led by the review hold', function (): void {
 });
 
 /** A post type object as get_post_types() returns one. */
-function discovery_type(string $name, string $label = 'Label', bool $hierarchical = false): object
+function discovery_type(string $name, string $label = 'Label', bool|int $hierarchical = false): object
 {
     return (object) [
         'name' => $name,
@@ -263,7 +263,8 @@ it('lists each content type with its supports, taxonomies, rights and abilities,
         $asked = [$args, $output];
 
         return [
-            discovery_type('page', 'Pages', true),
+            discovery_type('attachment'),
+            discovery_type('page', 'Pages', 1),
             discovery_type('post', 'Posts'),
             discovery_type('provider', 'Providers'),
             discovery_type('location'),
@@ -380,7 +381,11 @@ function discovery_post_type_schema(array $fields = []): void
     Patchwork\redefine([Clinical_Types::class, 'load_bearing_slugs'], static fn (string $t): array => ['slug_'.$t]);
     Patchwork\redefine([Acf_Schema::class, 'deprecated_names'], static fn (array $loc): array => ['old_'.$loc['post_type']]);
     Patchwork\redefine([Acf_Schema::class, 'json_schema'], static fn (array $loc, array $exclude = []): array => ['loc' => $loc, 'exclude' => $exclude]);
-    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static fn (array $loc): array => $fields);
+    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static function (array $loc) use ($fields): array {
+        $GLOBALS['discovery_fields_for'][] = $loc;
+
+        return $fields;
+    });
     Functions\when('get_post_type_object')->justReturn(null);
     Functions\when('post_type_supports')->justReturn(false);
 }
@@ -821,4 +826,40 @@ it('gives a renamed MinervaKB article type the article abilities, ahead of the m
     $types = Discovery::list_content_types()['post_types'];
 
     expect($types['page']['abilities'])->toBe(['create-kb-article', 'update-kb-article']);
+});
+
+it('reports the institute option when it has a value', function (): void {
+    $out = discovery_describe(true, [], [], []);
+
+    expect($out['theme_options']['uamswp_institute'])->toBe('option:uamswp_institute');
+});
+
+it('reads the fields of the post type asked for', function (): void {
+    $GLOBALS['discovery_fields_for'] = [];
+    discovery_post_type_schema();
+
+    Discovery::get_schema(['post_type' => 'provider']);
+
+    expect($GLOBALS['discovery_fields_for'])->toContain(['post_type' => 'provider']);
+});
+
+it('reads a condition group that is not a list as a list of one rule, and asks ACF for the field key it has', function (): void {
+    $asked = [];
+    discovery_post_type_schema(['a' => ['conditional_logic' => ['junk', [['operator' => '==']]]]]);
+    Functions\when('acf_get_field')->alias(static function (string $key) use (&$asked): false {
+        $asked[] = $key;
+
+        return false;
+    });
+
+    $out = Discovery::get_schema(['post_type' => 'page']);
+
+    expect($out['conditional_logic'])->toBe(['a' => ['required_when' => '? ==  OR ? == ']])
+        ->and($asked)->toBe(['', '']);
+});
+
+it('returns nothing, without querying, when only statuses the user may not see were asked for', function (): void {
+    $r = discovery_search(['status' => ['trash']]);
+
+    expect($r['result'])->toBe(['results' => []])->and($r['args'])->toBeNull();
 });
