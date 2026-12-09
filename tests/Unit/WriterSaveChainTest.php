@@ -957,3 +957,96 @@ it('reads the hook callbacks from every priority', function (): void {
 
     expect(count($r['added']))->toBe(1);
 });
+
+it('skips callbacks that are not an intercept method pair, whatever they are', function (): void {
+    wfilters([10 => [['function' => static fn (): null => null], ['function' => [ACFCustomDatabaseTablesIntercept::class, 'reset']]]]);
+
+    $r = wrun(['post' => []]);
+
+    expect($r['added'])->toBe([])->and($r['result'])->not->toBeInstanceOf(WP_Error::class);
+});
+
+it('takes a single value for the post, fields, reject and always-post lists as a list of one', function (): void {
+    $reject = wrun(['fields' => ['bad' => 'x'], 'reject' => 'bad'], ['defs' => wdefs(wf('bad'))]);
+    $fields = wrun(['fields' => 'stray', 'post' => []], ['defs' => wdefs(wf('a'))]);
+    $always = wrun(['post' => [], 'always_post' => 'a'], ['defs' => wdefs(wf('a'))]);
+
+    expect($reject['result'])->toBeInstanceOf(WP_Error::class)
+        ->and($reject['result']->get_error_data()['errors'][0]['field'])->toBe('bad')
+        ->and($fields['result'])->toBeInstanceOf(WP_Error::class)
+        ->and($fields['result']->get_error_data()['errors'][0]['field'])->toBe(0)
+        ->and($always['save_chain'][0][1])->toBe(['field_a' => '']);
+});
+
+it('checks the image fields that follow a field that is not an image', function (): void {
+    $r = wrun(
+        ['post' => [], 'fields' => ['txt' => 'x', 'gal' => ['one'], 'pic' => 'two']],
+        [
+            'defs' => wdefs(wf('txt'), wf('gal', 'gallery'), wf('pic', 'image')),
+            'resolver' => ['attachment' => fn (mixed $ref): int => $ref === 'one' ? 11 : 12],
+            'problems' => ['11' => 'too small', '12' => 'too wide'],
+        ]
+    );
+
+    expect($r['image'])->toBe([['gal', '11'], ['pic', '12']])
+        ->and(array_column($r['result']->get_error_data()['errors'], 'message'))->toBe(['too small', 'too wide']);
+});
+
+it('reads a single post type of a relationship field as a list of one', function (): void {
+    $r = wconv(wf('f', 'relationship', ['post_type' => 'location']), [3], ['post' => fn (array $types, mixed $ref): int => 77]);
+
+    expect($r['resolved'])->toBe([['post', ['location'], 3]])->and($r['sent'])->toBe(['77']);
+});
+
+it('skips every empty item of a relationship, and a false one among them', function (): void {
+    $r = wconv(wf('f', 'relationship', ['post_type' => ['location']]), ['', null, false, 7], ['post' => fn (array $types, mixed $ref): int => 70 + (int) $ref]);
+
+    expect($r['resolved'])->toBe([['post', ['location'], 7]])->and($r['sent'])->toBe(['77']);
+});
+
+it('skips an empty taxonomy item and goes on to the next', function (): void {
+    $r = wconv(wf('f', 'taxonomy', ['taxonomy' => 'category', 'field_type' => 'checkbox']), ['', 4], ['term' => fn (string $tax, mixed $ref): int => 40 + (int) $ref]);
+
+    expect($r['resolved'])->toBe([['term', 'category', 4]])->and($r['sent'])->toBe(['44']);
+});
+
+it('converts a repeater row whose sub-fields are listed once, in key order', function (): void {
+    $def = wf('f', 'repeater', ['sub_fields' => [wf('a')]]);
+
+    $r = wconv($def, [5 => ['a' => 'x'], 9 => ['a' => 'y']]);
+
+    expect(array_keys($r['sent']))->toBe(['row-0', 'row-1']);
+});
+
+it('stops testing a condition group at the first rule that fails', function (): void {
+    $asked = [];
+    Functions\when('acf_get_field')->alias(static function (string $key) use (&$asked): array|false {
+        $asked[] = $key;
+
+        return false;
+    });
+    $field = ['conditional_logic' => [[['field' => 'field_a', 'operator' => '==', 'value' => 'x'], ['field' => 'field_b', 'operator' => '==', 'value' => 'y']]]];
+    $by_key = ['field_a' => ['key' => 'field_a'], 'field_b' => ['key' => 'field_b']];
+
+    $met = Acf_Writer::conditions_met($field, ['field_a' => 'no'], $by_key);
+
+    expect($met)->toBeFalse()->and($asked)->toBe([]);
+    $first_unknown = Acf_Writer::conditions_met(['conditional_logic' => [[['field' => 'gone', 'operator' => '==', 'value' => 'x'], ['field' => 'field_a', 'operator' => '==', 'value' => 'x']]]], ['field_a' => 'no'], $by_key);
+
+    expect($first_unknown)->toBeFalse()->and($asked)->toBe(['gone']);
+});
+
+it('treats logic that is not a list of groups as met, and a group that is not a list as one rule', function (): void {
+    Functions\when('acf_get_field')->justReturn(false);
+
+    expect(Acf_Writer::conditions_met(['conditional_logic' => 'junk'], [], []))->toBeTrue()
+        ->and(Acf_Writer::conditions_met(['conditional_logic' => ['junk']], [], []))->toBeTrue();
+});
+
+it('asks ACF about an empty field key for a rule that names no field, and drops the rule when ACF does not know it', function (): void {
+    Functions\when('acf_get_field')->alias(static fn (string $key): array|false => $key === '' ? false : ['key' => $key]);
+
+    $met = Acf_Writer::conditions_met(['conditional_logic' => [[['operator' => '!=']]]], [], []);
+
+    expect($met)->toBeTrue();
+});

@@ -101,6 +101,8 @@ final class Acf_Writer
         // Only before a top-level field (parent is a field group). Sub-field reads inside a
         // repeater or group rely on the handlers their parent's read just mapped.
         $guard = static function ($value, $post_id = null, $field = []) use ($intercept) {
+            // Any default that does not start with group_ reads the same, so replacing '' changes nothing.
+            // @pest-mutate-ignore: EmptyStringToNotEmpty
             if (is_array($field) && str_starts_with(Value::str($field['parent'] ?? ''), 'group_')) {
                 $intercept->reset();
             }
@@ -272,6 +274,8 @@ final class Acf_Writer
             }
 
             $sent = $merged[Value::key($def['key'])];
+            // A gallery value is always a list by here: the conversion turns a single image into one.
+            // @pest-mutate-ignore: RemoveArrayCast
             foreach ($def['type'] === 'gallery' ? (array) $sent : [$sent] as $image) {
                 $problem = Acf_Schema::image_size_problem($def, $image);
                 if ($problem) {
@@ -481,7 +485,7 @@ final class Acf_Writer
 
                 $rows = [];
                 $i = 0;
-                foreach (array_values($value) as $row) {
+                foreach ($value as $row) {
                     if (! is_array($row)) {
                         $errors[] = [
                             'field' => "{$path}[{$i}]",
@@ -892,7 +896,7 @@ final class Acf_Writer
                     '==empty' => self::is_empty_value($have),
                     '!=empty' => ! self::is_empty_value($have),
                     '==contains' => is_string($have_s) && str_contains($have_s, $want),
-                    '==pattern' => is_string($have_s) && (bool) preg_match('/'.str_replace('/', '\/', $want).'/', $have_s),
+                    '==pattern' => is_string($have_s) && preg_match('/'.str_replace('/', '\/', $want).'/', $have_s),
                     default => true,
                 };
 
@@ -988,6 +992,8 @@ final class Acf_Writer
     /**
      * @return array<mixed>
      */
+    // Nothing appends to the list yet, so a fixed empty array reads the same.
+    // @pest-mutate-ignore: AlwaysReturnEmptyArray
     public function warnings(): array
     {
         return $this->warnings;
