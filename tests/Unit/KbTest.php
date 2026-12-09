@@ -344,7 +344,8 @@ it('lists the articles of a topic and skips anything that is not a post', functi
  * @param  array<mixed>  $opts  the option as it stands before the call
  * @return array<string, mixed>
  */
-function kb_topic(array $in, array|WP_Error $inserted = ['term_id' => 9], array $opts = [], mixed $term = null): array
+/** @param  array{0: mixed}|null  $stored  What get_option() returns, instead of the options or the default. */
+function kb_topic(array $in, array|WP_Error $inserted = ['term_id' => 9], array $opts = [], mixed $term = null, ?array $stored = null): array
 {
     $rec = ['inserted' => null, 'options' => [], 'refs' => [], 'option_reads' => []];
     Patchwork\redefine([Reference_Resolver::class, 'term'], function (string $tax, mixed $ref) use (&$rec): int|WP_Error {
@@ -362,10 +363,10 @@ function kb_topic(array $in, array|WP_Error $inserted = ['term_id' => 9], array 
 
         return $inserted;
     });
-    Functions\when('get_option')->alias(static function (string $name, mixed $default) use (&$rec, $opts): mixed {
+    Functions\when('get_option')->alias(static function (string $name, mixed $default) use (&$rec, $opts, $stored): mixed {
         $rec['option_reads'][] = [$name, $default];
 
-        return $opts ?: $default;
+        return $stored !== null ? $stored[0] : ($opts ?: $default);
     });
     Functions\when('update_option')->alias(static function (string $name, mixed $value) use (&$rec): bool {
         $rec['options'][] = [$name, $value];
@@ -374,7 +375,11 @@ function kb_topic(array $in, array|WP_Error $inserted = ['term_id' => 9], array 
     });
     Functions\when('sanitize_hex_color')->alias(static fn (string $c): ?string => str_starts_with($c, '#') ? $c : null);
     Functions\when('wp_get_attachment_url')->alias(static fn (int $id): string => 'https://x.test/img-'.$id.'.png');
-    Functions\when('get_term')->justReturn($term ?? new WP_Term(['name' => 'Network', 'slug' => 'network']));
+    Functions\when('get_term')->alias(static function (int $id, string $tax) use (&$rec, $term): mixed {
+        $rec['term_read'] = [$id, $tax];
+
+        return $term ?? new WP_Term(['name' => 'Network', 'slug' => 'network']);
+    });
     Functions\when('get_term_link')->alias(static fn (object $t): string => 'https://x.test/topic/'.$t->slug);
     $rec['result'] = Kb::create_topic($in);
 
@@ -475,7 +480,7 @@ it('returns the error when the new topic reads back as one, and a message when i
  * @param  array<mixed>  $in
  * @return array<string, mixed>
  */
-function kb_faq(array $in, bool $exists = true, string|WP_Error $compiled = '<!-- blocks -->', int|WP_Error $inserted = 14, bool $has_category_tax = true, int|WP_Error $category = 70): array
+function kb_faq(array $in, bool $exists = true, string|WP_Error $compiled = '<!-- blocks -->', int|string|WP_Error $inserted = 14, bool $has_category_tax = true, int|WP_Error $category = 70): array
 {
     $rec = ['compile' => null, 'insert' => null, 'terms' => [], 'category_refs' => []];
     Functions\when('post_type_exists')->alias(static fn (string $t): bool => $t === 'mkb_faq' && $exists);
@@ -486,7 +491,7 @@ function kb_faq(array $in, bool $exists = true, string|WP_Error $compiled = '<!-
         return $compiled;
     });
     Functions\when('wp_slash')->alias(static fn (array $a): array => ['slashed' => $a]);
-    Functions\when('wp_insert_post')->alias(static function (array $post, bool $wp_error) use (&$rec, $inserted): int|WP_Error {
+    Functions\when('wp_insert_post')->alias(static function (array $post, bool $wp_error) use (&$rec, $inserted): int|string|WP_Error {
         $rec['insert'] = [$post, $wp_error];
 
         return $inserted;
@@ -579,7 +584,7 @@ function kb_feedback(array $in, array $posts, array $meta = []): array
         $rec['query'] = $args;
         $this->posts = $posts;
     });
-    Functions\when('get_post_meta')->alias(static fn (int $id, string $key, bool $single) => $meta[$id][ltrim($key, '_mkb_')] ?? '');
+    Functions\when('get_post_meta')->alias(static fn (int $id, string $key, bool $single) => $single ? ($meta[$id][ltrim($key, '_mkb_')] ?? '') : [$meta[$id][ltrim($key, '_mkb_')] ?? '']);
     Functions\when('get_permalink')->alias(static fn (object $p): string => 'https://x.test/?p='.$p->ID);
     $rec['result'] = Kb::feedback_summary($in);
 
@@ -620,4 +625,46 @@ it('lists views, likes and dislikes per article, worst first, and skips anything
         ['post_id' => 3, 'title' => 'C', 'views' => 0, 'likes' => 0, 'dislikes' => 0, 'modified' => '2026-01-03', 'url' => 'https://x.test/?p=3'],
         ['post_id' => 1, 'title' => 'A', 'views' => 10, 'likes' => 5, 'dislikes' => 4, 'modified' => '2026-01-01', 'url' => 'https://x.test/?p=1'],
     ]);
+});
+
+it('wraps a single topic, related article or tag in a list', function (): void {
+    $r = kb_write(0, ['topics' => 'a', 'related_articles' => 'b', 'tags' => 'x']);
+
+    expect($r['topic_refs'])->toBe([['help_topic', 'a']])
+        ->and($r['article_refs'])->toBe([[['help'], 'b']])
+        ->and($r['terms'])->toBe([[5, [101], 'help_topic'], [5, ['S(x)'], 'help_tag']])
+        ->and($r['meta'])->toBe([[5, '_mkb_related_articles', [201]]]);
+});
+
+it('reads the new topic id as a number, whatever the type the term API handed back', function (): void {
+    $r = kb_topic(['name' => 'N', 'icon' => 'fa-x'], ['term_id' => '9']);
+
+    expect($r['term_read'])->toBe([9, 'help_topic'])
+        ->and($r['options'][0][0])->toBe('taxonomy_help_topic_9')
+        ->and($r['result']['term_id'])->toBe(9);
+});
+
+it('reads stored topic settings that are not a list as no settings', function (): void {
+    $r = kb_topic(['name' => 'N'], ['term_id' => 9], [], null, [null]);
+
+    expect($r['options'])->toBe([]);
+});
+
+it('reads the id of a new FAQ as a number', function (): void {
+    $r = kb_faq(['question' => 'q', 'answer' => 'a'], true, '<!-- blocks -->', '14');
+
+    expect($r['result'])->toBe(['read' => 14]);
+});
+
+it('ranks articles by dislikes minus likes on both sides of the comparison', function (): void {
+    $posts = [];
+    $meta = [];
+    foreach ([[1, 5, 0], [2, 1, 5], [3, 3, 3], [4, 0, 2], [5, 9, 1]] as [$id, $dislikes, $likes]) {
+        $posts[] = new WP_Post(['ID' => $id, 'post_title' => 'P'.$id, 'post_modified_gmt' => '2026-01-01']);
+        $meta[$id] = ['views' => '1', 'likes' => (string) $likes, 'dislikes' => (string) $dislikes];
+    }
+
+    $r = kb_feedback([], $posts, $meta);
+
+    expect(array_column($r['result']['articles'], 'post_id'))->toBe([5, 1, 3, 4, 2]);
 });
