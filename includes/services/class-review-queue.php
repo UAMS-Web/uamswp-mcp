@@ -26,6 +26,9 @@ final class Review_Queue
     const TABLE = 'uamswp_mcp_changes';
 
     /** Statuses that are live on the site: a change to such a post is held for review. */
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; ReviewQueueFlowTest holds a post that is published and one that is scheduled.
+    // @pest-mutate-ignore: RemoveArrayItem
     const LIVE = ['publish', 'future'];
 
     /**
@@ -35,6 +38,9 @@ final class Review_Queue
     const HOLD_RULE = 'Changes to published content (edits, links, status changes, trash, reordering), and publishing or scheduling a draft, are not applied right away: the response says held_for_review with a change number, and a site administrator approves or rejects it in Tools > AI Changes.';
 
     /** @var int Change being applied by an approval (0 when none): skip holding and reuse its row. */
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; ReviewQueueFlowTest holds a call outside an approval and holds none during one.
+    // @pest-mutate-ignore: IncrementInteger, DecrementInteger
     private static int $approving = 0;
 
     public static function table(): string
