@@ -27,7 +27,6 @@ use UAMSWP\MCP\Services\Review_Queue;
 require_once __DIR__.'/../Support/WpErrorStandIn.php';
 require_once __DIR__.'/../Support/WpPostStandIn.php';
 require_once __DIR__.'/../Support/WpQueryStandIn.php';
-require_once __DIR__.'/../Support/MkbOptionsStandIn.php';
 
 if (! class_exists('WP_Block_Type_Registry')) {
     /** The registry of block names, holding whatever a test sets in $names. */
@@ -50,7 +49,9 @@ if (! class_exists('WP_Block_Type_Registry')) {
 
 afterEach(function (): void {
     WP_Block_Type_Registry::$names = [];
-    MKB_Options::$options = [];
+    if (class_exists('MKB_Options')) {
+        MKB_Options::$options = [];
+    }
 });
 
 /**
@@ -794,6 +795,8 @@ it('lists the pages still on the Modules template', function (): void {
 });
 
 it('gives the MinervaKB article type the article abilities, and no other type', function (): void {
+    // Loaded here and not at the top of the file: AbsentMinervaKbTest needs the class absent before it runs.
+    require_once __DIR__.'/../Support/MkbOptionsStandIn.php';
     MKB_Options::$options = ['article_cpt' => 'kb'];
     Functions\when('get_post_types')->justReturn([discovery_type('kb'), discovery_type('page'), discovery_type('mkb_faq')]);
     Functions\when('get_all_post_type_supports')->justReturn([]);
@@ -808,6 +811,7 @@ it('gives the MinervaKB article type the article abilities, and no other type', 
 });
 
 it('gives a renamed MinervaKB article type the article abilities, ahead of the map', function (): void {
+    require_once __DIR__.'/../Support/MkbOptionsStandIn.php';
     MKB_Options::$options = ['article_cpt' => 'page'];
     Functions\when('get_post_types')->justReturn([discovery_type('page')]);
     Functions\when('get_all_post_type_supports')->justReturn([]);
