@@ -35,7 +35,7 @@ it('detects People Showcase from its post type', function (): void {
 });
 
 it('detects MinervaKB from its options class', function (): void {
-    // A stand-in lasts for the process, and DiscoveryTest loads it too: the absent half only runs
+    // A stand-in lasts for the process, and other tests load it too: the absent half only runs
     // when this test is the first to need the class.
     if (! class_exists('MKB_Options')) {
         expect((new Plugin)->integration('kb'))->toBeFalse();
