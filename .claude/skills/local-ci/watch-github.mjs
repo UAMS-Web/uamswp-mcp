@@ -65,9 +65,9 @@
 //     node .claude/skills/local-ci/watch-github.mjs --once
 
 import { execFile, spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
 
 import { createGlyphScanner, DEFAULT_RULE_PATH, glyphDetail } from '../writing-comments/scripts/glyphs.mjs'
@@ -726,9 +726,21 @@ export async function main(argv, dependencies = {}) {
 
 export { HELP }
 
+// import.meta.url is the real path, so argv[1] is resolved through any symlink before the
+// comparison; otherwise a run through a symlinked directory (macOS /tmp, a subst drive)
+// would skip the entry block and exit 0 having done nothing.
+function invokedDirectly() {
+    if (!process.argv[1]) return false
+    try {
+        return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+        return false
+    }
+}
+
 // Run only as the entry script, so importing this file for the exports above
 // does not parse argv or start polling.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (invokedDirectly()) {
     for (const signal of ['SIGINT', 'SIGTERM']) {
         process.on(signal, () => {
             stopping = true

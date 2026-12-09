@@ -45,7 +45,7 @@ on:
         type: number
         default: 180
       mutate-full-timeout-minutes:
-        description: The timeout, in minutes, of the mutate job on a scheduled or manually dispatched run, which mutates everything composer mutate covers (UAMS-Web/uams-claude-skills#532). A pull request or a push mutates only changed files and takes mutate-timeout-minutes.
+        description: The timeout, in minutes, of the mutate job on a scheduled or manually dispatched run, which mutates every tracked PHP file under mutate-paths, in as many jobs as mutate-shards names, each held to this timeout (UAMS-Web/uams-claude-skills#532). A pull request or a push mutates only changed files and takes mutate-timeout-minutes.
         type: number
         default: 180
       mutate-ignore:
@@ -57,11 +57,15 @@ on:
         type: string
         default: ''
       mutate-paths:
-        description: Space-separated paths the mutate job selects changed PHP files from, the paths `composer mutate` passes to --path.
+        description: Space-separated paths the mutate job selects PHP files from, the paths `composer mutate` passes to --path. A pull request or a push mutates the changed files under them; a scheduled or manually dispatched run mutates every tracked PHP file under them, split across mutate-shards jobs (UAMS-Web/uams-ci-workflows#134).
         type: string
         default: src
+      mutate-php-ini-values:
+        description: PHP ini settings for the mutation jobs, in the form setup-php's ini-values input takes, such as zend.assertions=1, pcre.jit=0 (UAMS-Web/uams-ci-workflows#123). The Load PCOV step of mutate-coverage and of each mutate shard writes them to php.ini, which every later PHP process in that job reads, so the parallel workers and the mutant processes get them too. Each job prints the value PHP reports for every setting named. The default, empty, sets nothing. It reaches no other job.
+        type: string
+        default: ''
       mutate-shards:
-        description: The number of jobs a scheduled or manually dispatched run splits the full mutation pass across (UAMS-Web/uams-ci-workflows#62). Each job mutates its own share of the PHP files under mutate-paths, balanced by file size, under mutate-full-timeout-minutes. The count is clamped to the number of files and to 100, and a value that is not a whole number of 1 or more fails the run. The default 1 runs one job, as before; a pull request or a push mutates only the changed files in one job whatever this is.
+        description: The number of jobs a scheduled or manually dispatched run splits the full mutation pass across (UAMS-Web/uams-ci-workflows#62). Each job mutates its own share of the PHP files under mutate-paths, balanced by file size, under mutate-full-timeout-minutes. The count is clamped to the number of files and to 100, and a plan clamped to one job still mutates only the files under mutate-paths; a value that is not a whole number of 1 or more fails the run. The default 1 runs one job that mutates every PHP file under mutate-paths, not everything composer mutate covers (UAMS-Web/uams-ci-workflows#134); a pull request or a push mutates only the changed files in one job whatever this is.
         type: number
         default: 1
       mutate-shared-coverage:
@@ -209,11 +213,6 @@ jobs:
               exit 0
               ;;
           esac
-          if [ "$SHARDS" -eq 1 ]; then
-            echo "shards=$single" >> "$GITHUB_OUTPUT"
-            echo "mutate-shards is 1: one job mutates everything composer mutate covers."
-            exit 0
-          fi
           list=$(mktemp)
           sizes=$(mktemp)
           git ls-files -z -- $MUTATE_PATHS > "$list"
@@ -357,11 +356,20 @@ jobs:
         with:
           php-version: ${{ steps.php.outputs.minor }}
           coverage: pcov
+          ini-values: ${{ inputs.mutate-php-ini-values }}
       - name: Check PCOV is loaded
         if: steps.gate.outputs.shared == 'true'
+        env:
+          INI_VALUES: ${{ inputs.mutate-php-ini-values }}
         run: |
           php -m | tr -d '\015' | grep -ix pcov >/dev/null || { echo "::error::PCOV is not loaded after setup-php coverage: pcov"; exit 1; }
           php -r 'echo "PCOV ", phpversion("pcov"), " on PHP ", PHP_VERSION, PHP_EOL;'
+          # `mutate-php-ini-values` (UAMS-Web/uams-ci-workflows#123): print what PHP reports for each setting named.
+          while IFS= read -r setting; do
+            name=$(printf '%s' "${setting%%=*}" | tr -d ' \t\015')
+            if [ -z "$name" ]; then continue; fi
+            php -r 'echo $argv[1], " is ", var_export(ini_get($argv[1]), true), PHP_EOL;' "$name"
+          done <<< "$(printf '%s' "$INI_VALUES" | tr ',' '\n')"
       - name: Set up the WordPress integration environment
         if: steps.gate.outputs.shared == 'true' && inputs.mutate-wordpress
         uses: $/.github/actions/wordpress-integration
@@ -474,6 +482,10 @@ jobs:
         with:
           fetch-depth: 2
           persist-credentials: ${{ inputs.mutate-submodules == '' }}
+      # The start of the job's clock, taken after the checkout and read by `Set the time limit of the mutation run`
+      # to work out how much of the job's timeout is left when the run begins (UAMS-Web/uams-ci-workflows#151).
+      - name: Record when the job started
+        run: date +%s > "$RUNNER_TEMP/job-start.txt"
       # Only the submodules the caller names (UAMS-Web/uams-ci-workflows#68): a caller's tests can need a content
       # submodule while a large asset submodule beside it is not needed. The token reaches git through GIT_CONFIG_*
       # variables of this step alone, so it is never written to disk, and the caller's scripts, Pest and the mutants
@@ -532,10 +544,19 @@ jobs:
         with:
           php-version: ${{ steps.php.outputs.minor }}
           coverage: pcov
+          ini-values: ${{ inputs.mutate-php-ini-values }}
       - name: Check PCOV is loaded
+        env:
+          INI_VALUES: ${{ inputs.mutate-php-ini-values }}
         run: |
           php -m | tr -d '\015' | grep -ix pcov >/dev/null || { echo "::error::PCOV is not loaded after setup-php coverage: pcov"; exit 1; }
           php -r 'echo "PCOV ", phpversion("pcov"), " on PHP ", PHP_VERSION, PHP_EOL;'
+          # `mutate-php-ini-values` (UAMS-Web/uams-ci-workflows#123): print what PHP reports for each setting named.
+          while IFS= read -r setting; do
+            name=$(printf '%s' "${setting%%=*}" | tr -d ' \t\015')
+            if [ -z "$name" ]; then continue; fi
+            php -r 'echo $argv[1], " is ", var_export(ini_get($argv[1]), true), PHP_EOL;' "$name"
+          done <<< "$(printf '%s' "$INI_VALUES" | tr ',' '\n')"
       - name: Report pinned and installed PHP
         shell: bash
         env:
@@ -559,8 +580,9 @@ jobs:
       # changes or renames, read from HEAD against its first parent: the merge commit on a pull
       # request, so a later change on the base branch is not counted, and the pushed commit on a
       # push (a squash-merged pull request is one commit). A run that changes none passes with the
-      # reason printed. A scheduled or manually dispatched run, and a push of a commit with no
-      # parent, mutates everything `composer mutate` covers (UAMS-Web/uams-claude-skills#532).
+      # reason printed. A scheduled or manually dispatched run mutates the files its plan lists, which are the
+      # tracked PHP files under mutate-paths (UAMS-Web/uams-ci-workflows#134); a push of a commit with no parent
+      # mutates everything `composer mutate` covers (UAMS-Web/uams-claude-skills#532).
       - name: Select the files to mutate
         id: select
         env:
@@ -570,7 +592,10 @@ jobs:
           SHARD_OF: ${{ matrix.shard.of }}
           SHARD_PATHS: ${{ matrix.shard.paths }}
         run: |
-          if [ "$SHARD_OF" -gt 1 ]; then
+          # A planned shard carries its files, including the one shard a count clamped to a single file leaves
+          # (UAMS-Web/uams-ci-workflows#121) and the one leg of the default count (#134); only the empty leg of a pull
+          # request or a push falls through to the event.
+          if [ -n "$SHARD_PATHS" ] || [ "$SHARD_OF" -gt 1 ]; then
             if [ -z "$SHARD_PATHS" ]; then
               echo "::error::Shard $((SHARD_ID + 1)) of $SHARD_OF has no files, so it would mutate everything."
               exit 1
@@ -666,6 +691,29 @@ jobs:
           echo "PEST_MUTATE_SUITE_SECONDS=$SUITE_SECONDS" >> "$GITHUB_ENV"
           echo "Shared coverage report $REPORT, $(wc -c < "$REPORT") bytes: the mutation run loads it and runs no initial suite."
 
+      # A mutant child that cannot launch, or that crashes before it reaches a test, exits non-zero and is scored as a
+      # kill, so the run would report every mutant killed (UAMS-Web/uams-claude-skills#1041, #1113). The pcov-setup
+      # skill's check proves a child can launch and reach the suite, in this job's own PHP and PCOV, before the run.
+      # Every shard runs it, because each shard scores in its own environment. A caller whose bare `vendor/bin/pest`
+      # cannot run its whole suite defines a `test:mutation-instrument` Composer script that passes `--arg=` to the
+      # check; that script runs when `composer.json` defines it, and the delivered script otherwise. Any non-zero exit
+      # (1 for a child that cannot launch or reach a test, 2 for a control that measured nothing) fails the job, and so
+      # does a caller with neither the script nor the delivered check.
+      - name: Check a mutant child can launch
+        if: steps.select.outputs.mode != 'none'
+        run: |
+          check=.claude/skills/pcov-setup/scripts/check-mutation-instrument.php
+          if [ -f composer.json ] && jq -e '.scripts["test:mutation-instrument"] != null' composer.json >/dev/null; then
+            echo "Running the caller's composer test:mutation-instrument."
+            composer test:mutation-instrument
+          elif [ -f "$check" ]; then
+            echo "Running $check."
+            php "$check"
+          else
+            echo "::error::Neither a test:mutation-instrument script in composer.json nor $check is here, so this job cannot show that a mutant child launches. The sync delivers the check with the pest profile."
+            exit 1
+          fi
+
       # What the working tree holds before the run, so the step after it can name what the run itself changed or added
       # (UAMS-Web/uams-ci-workflows#91). `mutate.log` is the run's own output and is left out of both.
       - name: Record the working tree
@@ -673,6 +721,25 @@ jobs:
         run: |
           git status --porcelain --untracked-files=all -- . ':(exclude)mutate.log' | sort > "$RUNNER_TEMP/tree-before.txt"
           echo "The working tree holds $(grep -c . "$RUNNER_TEMP/tree-before.txt" || true) modified or untracked path(s) before the run."
+
+      # A job that reaches its `timeout-minutes` is cancelled, and `continue-on-error` turns only a failed job into
+      # `success`, so under `mutate-advisory` a shard that ran out of time failed the caller's `Chain result` while a
+      # shard that failed its score did not (UAMS-Web/uams-ci-workflows#151). The run step is held to a limit a few
+      # minutes short of what is left of the job's timeout, so running out of time fails the step, and so the job,
+      # like any other failure, and the steps after it still run. The job's timeout is read again here because an
+      # expression cannot subtract; `JOB_MINUTES` repeats the job's `timeout-minutes` expression and the two must change
+      # together. Five minutes stay for the steps after the run, and the limit is never under one minute.
+      - name: Set the time limit of the mutation run
+        id: limit
+        if: steps.select.outputs.mode != 'none'
+        env:
+          JOB_MINUTES: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && inputs.mutate-full-timeout-minutes || (inputs.mutate-timeout-minutes > 360 && 360 || inputs.mutate-timeout-minutes) }}
+        run: |
+          started=$(cat "$RUNNER_TEMP/job-start.txt")
+          left=$(( JOB_MINUTES - ( $(date +%s) - started ) / 60 - 5 ))
+          if [ "$left" -lt 1 ]; then left=1; fi
+          echo "minutes=$left" >> "$GITHUB_OUTPUT"
+          echo "The mutation run may take $left minute(s): the job's timeout is $JOB_MINUTES minute(s), less the time already used and five for the steps after the run."
 
       # `--min=100` makes Pest fail the step on any survivor. The run is kept in a log
       # because a run that mutated nothing is a setup failure that Pest's exit status
@@ -682,6 +749,7 @@ jobs:
       # left to the check step, so Pest is told not to fail it.
       - name: Run mutation testing
         if: steps.select.outputs.mode != 'none'
+        timeout-minutes: ${{ fromJSON(steps.limit.outputs.minutes) }}
         env:
           MODE: ${{ steps.select.outputs.mode }}
           PATHS: ${{ steps.select.outputs.paths }}
