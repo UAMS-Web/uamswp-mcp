@@ -1,0 +1,164 @@
+{
+    "create-person": {
+        "label": "Create person",
+        "description": "Create a draft People Showcase entry.",
+        "input": {
+            "name": {
+                "type": "string",
+                "description": "Full display name (post title). Sort key \"Last, First\" is derived on save."
+            },
+            "bio_markdown": {
+                "type": "string",
+                "description": "Long bio (post content) as Markdown."
+            },
+            "fields": {
+                "type": "object",
+                "properties": {
+                    "nickname": {
+                        "type": "string",
+                        "description": "Nickname (text)"
+                    }
+                },
+                "additionalProperties": false,
+                "description": "People Showcase fields for this site."
+            },
+            "groups": {
+                "type": "object",
+                "properties": {
+                    "uamspeople-categories": {
+                        "type": "array",
+                        "items": {
+                            "type": [
+                                "string",
+                                "integer"
+                            ]
+                        },
+                        "description": "Categories terms (names, slugs, or IDs)"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            },
+            "menu_order": {
+                "type": "integer",
+                "description": "Display order (lower first)."
+            },
+            "client_token": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "name"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "update-person": {
+        "label": "Update person",
+        "description": "Partial update of a People Showcase entry.",
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "name": {
+                "type": "string",
+                "description": "Full display name (post title). Sort key \"Last, First\" is derived on save."
+            },
+            "bio_markdown": {
+                "type": "string",
+                "description": "Long bio (post content) as Markdown."
+            },
+            "fields": {
+                "type": "object",
+                "properties": {
+                    "nickname": {
+                        "type": "string",
+                        "description": "Nickname (text)"
+                    }
+                },
+                "additionalProperties": false,
+                "description": "People Showcase fields for this site."
+            },
+            "groups": {
+                "type": "object",
+                "properties": {
+                    "uamspeople-categories": {
+                        "type": "array",
+                        "items": {
+                            "type": [
+                                "string",
+                                "integer"
+                            ]
+                        },
+                        "description": "Categories terms (names, slugs, or IDs)"
+                    }
+                },
+                "additionalProperties": false
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            },
+            "menu_order": {
+                "type": "integer",
+                "description": "Display order (lower first)."
+            },
+            "client_token": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "post_id"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "search-people": {
+        "label": "Search people",
+        "description": "Find People Showcase entries by name.",
+        "readonly": true,
+        "input": {
+            "query": {
+                "type": "string"
+            },
+            "limit": {
+                "type": "integer",
+                "default": 20
+            }
+        },
+        "execute": "__closure__"
+    },
+    "list-people-groups": {
+        "label": "List people groups",
+        "description": "The People Showcase taxonomies enabled on this site (names vary per site) and their terms.",
+        "readonly": true,
+        "execute": "__closure__"
+    },
+    "reorder-people": {
+        "label": "Reorder people",
+        "description": "Set display order for a list of people (menu_order), replacing the drag-to-reorder admin action.",
+        "input": {
+            "ordered_ids": {
+                "type": "array",
+                "items": {
+                    "type": "integer"
+                }
+            }
+        },
+        "required": [
+            "ordered_ids"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    }
+}
