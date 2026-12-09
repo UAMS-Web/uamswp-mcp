@@ -1,0 +1,363 @@
+{
+    "create-page": {
+        "label": "Create page",
+        "description": "Create a draft page. Content is a section spec compiled to UAMS 2020 blocks; the marketing template block whitelist is enforced. Parent, template, header options, and page attributes are supported.",
+        "input": {
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ],
+                "description": "Attachment ID or media-library URL"
+            },
+            "sections": {
+                "type": "array",
+                "description": "Ordered section spec compiled to UAMS blocks. Each section is an object with a \"type\" key: {\"type\":\"prose\",\"markdown\":...}, {\"type\":\"html\",\"html\":...}, {\"type\":\"section\",\"heading\":...,\"background_color\":...,\"sections\":[...]}, or {\"type\":\"<ACF block short name>\",\"fields\":{...}}. Call get-schema with block=<name> for fields.",
+                "items": {
+                    "type": "object"
+                }
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace",
+                "description": "On update: replace all content or append sections."
+            },
+            "client_token": {
+                "type": "string",
+                "description": "Idempotency token; a repeat create with the same token returns the existing post."
+            },
+            "parent": {
+                "type": [
+                    "integer",
+                    "string"
+                ],
+                "description": "Parent page ID, slug, or title"
+            },
+            "template": {
+                "type": "string",
+                "description": "default or templates/marketing.php",
+                "default": "default"
+            },
+            "fields": {
+                "type": "object",
+                "description": "ACF page fields by name: page_title_options (none|hidden|graphic|landingpage|hero), page_landing_page_heading (max 62), page_landing_page_description (max 117), page_landing_page_cover_image, page_cover_image, page_description, page_hero, page_subsection, page_hide_breadcrumbs, page_hide_from_menu, page_hide_child_menu, page_nav_alt_name. See get-schema post_type=page."
+            }
+        },
+        "required": [
+            "title"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "update-page": {
+        "label": "Update page",
+        "description": "Update an existing page. Partial: only supplied keys change. Pages on templates/modules.php are refused.",
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ],
+                "description": "Attachment ID or media-library URL"
+            },
+            "sections": {
+                "type": "array",
+                "description": "Ordered section spec compiled to UAMS blocks. Each section is an object with a \"type\" key: {\"type\":\"prose\",\"markdown\":...}, {\"type\":\"html\",\"html\":...}, {\"type\":\"section\",\"heading\":...,\"background_color\":...,\"sections\":[...]}, or {\"type\":\"<ACF block short name>\",\"fields\":{...}}. Call get-schema with block=<name> for fields.",
+                "items": {
+                    "type": "object"
+                }
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace",
+                "description": "On update: replace all content or append sections."
+            },
+            "client_token": {
+                "type": "string",
+                "description": "Idempotency token; a repeat create with the same token returns the existing post."
+            },
+            "parent": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            },
+            "template": {
+                "type": "string"
+            },
+            "fields": {
+                "type": "object",
+                "description": "ACF page fields by name: page_title_options (none|hidden|graphic|landingpage|hero), page_landing_page_heading (max 62), page_landing_page_description (max 117), page_landing_page_cover_image, page_cover_image, page_description, page_hero, page_subsection, page_hide_breadcrumbs, page_hide_from_menu, page_hide_child_menu, page_nav_alt_name. See get-schema post_type=page."
+            }
+        },
+        "required": [
+            "post_id"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "create-post": {
+        "label": "Create post",
+        "description": "Create a draft news post with categories, tags, featured image, and optional external link (post format link + post_custom_link).",
+        "input": {
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ],
+                "description": "Attachment ID or media-library URL"
+            },
+            "sections": {
+                "type": "array",
+                "description": "Ordered section spec compiled to UAMS blocks. Each section is an object with a \"type\" key: {\"type\":\"prose\",\"markdown\":...}, {\"type\":\"html\",\"html\":...}, {\"type\":\"section\",\"heading\":...,\"background_color\":...,\"sections\":[...]}, or {\"type\":\"<ACF block short name>\",\"fields\":{...}}. Call get-schema with block=<name> for fields.",
+                "items": {
+                    "type": "object"
+                }
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace",
+                "description": "On update: replace all content or append sections."
+            },
+            "client_token": {
+                "type": "string",
+                "description": "Idempotency token; a repeat create with the same token returns the existing post."
+            },
+            "categories": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                }
+            },
+            "tags": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "external_link": {
+                "type": "string",
+                "description": "Sets post format to link and post_custom_link so the theme links out."
+            },
+            "fields": {
+                "type": "object",
+                "description": "ACF post fields by name: post_title_options (none|cover), post_cover_image, post_hide_author. See get-schema post_type=post."
+            }
+        },
+        "required": [
+            "title"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "update-post": {
+        "label": "Update post",
+        "description": "Update an existing post. Partial update.",
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ],
+                "description": "Attachment ID or media-library URL"
+            },
+            "sections": {
+                "type": "array",
+                "description": "Ordered section spec compiled to UAMS blocks. Each section is an object with a \"type\" key: {\"type\":\"prose\",\"markdown\":...}, {\"type\":\"html\",\"html\":...}, {\"type\":\"section\",\"heading\":...,\"background_color\":...,\"sections\":[...]}, or {\"type\":\"<ACF block short name>\",\"fields\":{...}}. Call get-schema with block=<name> for fields.",
+                "items": {
+                    "type": "object"
+                }
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace",
+                "description": "On update: replace all content or append sections."
+            },
+            "client_token": {
+                "type": "string",
+                "description": "Idempotency token; a repeat create with the same token returns the existing post."
+            },
+            "categories": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                }
+            },
+            "tags": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "external_link": {
+                "type": "string"
+            },
+            "fields": {
+                "type": "object",
+                "description": "ACF post fields by name: post_title_options (none|cover), post_cover_image, post_hide_author. See get-schema post_type=post."
+            }
+        },
+        "required": [
+            "post_id"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "media-from-url": {
+        "label": "Sideload media from URL",
+        "description": "Download an image or document into the media library. Alt text is required (or decorative: true). Returns the attachment ID to use in image fields.",
+        "input": {
+            "url": {
+                "type": "string"
+            },
+            "alt": {
+                "type": "string"
+            },
+            "decorative": {
+                "type": "boolean",
+                "default": false
+            },
+            "title": {
+                "type": "string"
+            },
+            "caption": {
+                "type": "string"
+            },
+            "credit": {
+                "type": "string",
+                "description": "Photo credit (theme _media_credit)"
+            },
+            "source_url": {
+                "type": "string"
+            },
+            "source_name": {
+                "type": "string"
+            },
+            "attach_to": {
+                "type": "integer"
+            }
+        },
+        "required": [
+            "url"
+        ],
+        "permission": "__closure__",
+        "execute": "__closure__"
+    },
+    "set-status": {
+        "label": "Set status",
+        "description": "Move content between draft, pending, and publish. Publishing requires confirm: true and the publish capability for that post type. Never deletes.",
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "status": {
+                "type": "string",
+                "enum": [
+                    "draft",
+                    "pending",
+                    "publish",
+                    "private"
+                ]
+            },
+            "confirm": {
+                "type": "boolean",
+                "default": false,
+                "description": "Must be true to publish or make private."
+            }
+        },
+        "required": [
+            "post_id",
+            "status"
+        ],
+        "permission": "__closure__",
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Content::set_status"
+    },
+    "trash-content": {
+        "label": "Trash content",
+        "description": "Move a post to the trash (recoverable in wp-admin). Requires confirm: true. Permanent deletion is not available through MCP.",
+        "destructive": true,
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "confirm": {
+                "type": "boolean",
+                "default": false
+            }
+        },
+        "required": [
+            "post_id",
+            "confirm"
+        ],
+        "permission": "__closure__",
+        "execute": "__closure__"
+    }
+}

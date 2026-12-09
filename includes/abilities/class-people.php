@@ -39,6 +39,9 @@ final class People
         $out = [];
         foreach ((array) apply_filters('uamspeople_custom_fields', []) as $slug => $f) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals -- People Showcase's own hook.
             // A filter may hand back an ArrayAccess entry, which reads as it stands.
+            // Without the check an array reads the same, a scalar reads as no key through `??`, and an
+            // object that is not ArrayAccess raises the same Error message from PHP that lookup() raises.
+            // @pest-mutate-ignore: InstanceOfToTrue
             $f = $f instanceof \ArrayAccess ? $f : Value::lookup($f);
             $key = Value::str($f['key'] ?? '');
             if (! $key) {
@@ -322,6 +325,8 @@ final class People
                 return $img;
             }
 
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
