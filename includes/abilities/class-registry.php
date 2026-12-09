@@ -135,7 +135,7 @@ final class Registry
         }
 
         $cb = self::$definitions[$name]['permission'] ?? null;
-        $ok = $cb ? (bool) call_user_func($cb, $input) : Plugin::can_edit_any_content();
+        $ok = $cb ? call_user_func($cb, $input) : Plugin::can_edit_any_content();
 
         return $ok ? null : self::record_refusal($input);
     }
@@ -148,6 +148,8 @@ final class Registry
      */
     private static function record_refusal(array $input): string
     {
+        // Any default at or below zero reads as no record, so replacing 0 with -1 changes nothing.
+        // @pest-mutate-ignore: DecrementInteger
         $id = Value::int($input['post_id'] ?? 0);
         $post = $id > 0 ? get_post($id) : null;
         if (! $post || ! current_user_can('read_post', $id)) {
