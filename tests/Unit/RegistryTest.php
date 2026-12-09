@@ -144,6 +144,26 @@ it('registers the tools of each active category only, continuing past an inactiv
     expect($registered)->toBe(['uamswp/c' => 'uamswp-content', 'uamswp/p' => 'uamswp-people']);
 });
 
+it('registers the knowledge base and clinical tools when those categories are active', function (): void {
+    registry_with(['kb' => true, 'clinical' => true, 'people' => true], ['uamswp-discovery', 'uamswp-content', 'uamswp-kb', 'uamswp-clinical', 'uamswp-people']);
+    $registered = [];
+    Functions\when('wp_register_ability')->alias(static function (string $name, array $args) use (&$registered): null {
+        $registered[$name] = $args['category'];
+
+        return null;
+    });
+    $def = static fn (string $label): array => ['label' => $label, 'description' => $label, 'execute' => static fn (): array => []];
+    Patchwork\redefine([Discovery::class, 'definitions'], static fn (): array => ['d' => $def('d')]);
+    Patchwork\redefine([Content::class, 'definitions'], static fn (): array => ['c' => $def('c')]);
+    Patchwork\redefine([Kb::class, 'definitions'], static fn (): array => ['k' => $def('k')]);
+    Patchwork\redefine([Clinical::class, 'definitions'], static fn (): array => ['cl' => $def('cl')]);
+    Patchwork\redefine([People::class, 'definitions'], static fn (): array => ['p' => $def('p')]);
+
+    Registry::register_abilities();
+
+    expect($registered)->toBe(['uamswp/d' => 'uamswp-discovery', 'uamswp/c' => 'uamswp-content', 'uamswp/k' => 'uamswp-kb', 'uamswp/cl' => 'uamswp-clinical', 'uamswp/p' => 'uamswp-people']);
+});
+
 /**
  * Registers one ability through Registry and returns what wp_register_ability() was given.
  *
@@ -301,6 +321,26 @@ it('says nothing about a record that does not exist, or when no record was named
         ->and(registry_refusal_with(static fn (): bool => false, ['post_id' => -3]))
         ->toBe('Your account does not have the permission this tool needs for this request.')
         ->and($asked)->toBe([]);
+});
+
+it('looks up the record when the id is 1, and not when no id was sent', function (): void {
+    $asked = [];
+    Functions\when('get_post')->alias(static function (int $id) use (&$asked) {
+        $asked[] = $id;
+
+        return (object) ['post_type' => 'page'];
+    });
+    Functions\when('current_user_can')->justReturn(false);
+
+    registry_refusal_with(static fn (): bool => false, ['post_id' => 1]);
+    registry_refusal_with(static fn (): bool => false, []);
+
+    expect($asked)->toBe([1]);
+});
+
+it('treats any truthy answer from the ability own check as a yes', function (): void {
+    expect(registry_refusal_with(static fn (): int => 1, []))->toBeNull()
+        ->and(registry_refusal_with(static fn (): string => 'yes', []))->toBeNull();
 });
 
 it('reads a numeric string post id as the integer it is', function (): void {
