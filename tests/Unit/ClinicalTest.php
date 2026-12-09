@@ -542,16 +542,20 @@ it('does not look a token up for an update, or when none was sent', function ():
  * @param  list<int|string>  $current  what get_field() holds now
  * @return array{result: mixed, args: array<mixed>|null, field_reads: list<array<mixed>>}
  */
-function clinical_link(array $in, array $defs, array $current = [], ?WP_Error $write_error = null, bool $can_edit = true): array
+function clinical_link(array $in, array $defs, mixed $current = [], ?WP_Error $write_error = null, bool $can_edit = true): array
 {
-    $seen = ['args' => null, 'field_reads' => []];
+    $seen = ['args' => null, 'field_reads' => [], 'fields_for' => []];
     Patchwork\redefine([Reference_Resolver::class, 'post'], function (array $types, mixed $ref): int {
         return $types === ['provider'] ? 10 : 20;
     });
     Functions\when('current_user_can')->alias(static fn (string $cap, int $id = 0): bool => $cap === 'edit_post' && $id === 10 && $can_edit);
     Patchwork\redefine([Clinical_Types::class, 'rejected_fields'], static fn (string $t): array => ['rejected_'.$t]);
-    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static fn (array $location): array => $defs);
-    Functions\when('get_field')->alias(static function (string $key, int $id, bool $format) use (&$seen, $current): array {
+    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static function (array $location) use (&$seen, $defs): array {
+        $seen['fields_for'][] = $location;
+
+        return $defs;
+    });
+    Functions\when('get_field')->alias(static function (string $key, int $id, bool $format) use (&$seen, $current): mixed {
         $seen['field_reads'][] = [$key, $id, $format];
 
         return $current;
@@ -564,7 +568,7 @@ function clinical_link(array $in, array $defs, array $current = [], ?WP_Error $w
         return $write_error ?? ['post_id' => 10];
     });
 
-    return ['result' => Clinical::link_content($in), 'args' => $seen['args'], 'field_reads' => $seen['field_reads']];
+    return ['result' => Clinical::link_content($in), 'args' => $seen['args'], 'field_reads' => $seen['field_reads'], 'fields_for' => $seen['fields_for']];
 }
 
 /**
@@ -740,4 +744,56 @@ it('says a field that does not mirror needs the reverse link', function (): void
 
     expect($out['mirrored'])->toBeFalse()
         ->and($out['note'])->toBe('Not two-way; call link-content again from the other side if the reverse field should show it.');
+});
+
+it('asks for the fields of the source type', function (): void {
+    $r = clinical_link(['from_type' => 'provider', 'to_type' => 'location', 'from' => 1, 'to' => 2], clinical_rel(), []);
+
+    expect($r['fields_for'])->toBe([['post_type' => 'provider']]);
+});
+
+it('reads a field with no value, which ACF reports as false, as no links', function (): void {
+    $r = clinical_link(['from_type' => 'provider', 'to_type' => 'location', 'from' => 1, 'to' => 2], clinical_rel(), false);
+
+    expect($r['args']['fields'])->toBe(['physician_locations' => [20]]);
+});
+
+it('keeps the links in order and without gaps whether the target is added or removed', function (): void {
+    $in = ['from_type' => 'provider', 'to_type' => 'location', 'from' => 1, 'to' => 2];
+    $duplicated = clinical_link($in, clinical_rel(), [5, 5, 6]);
+    $middle = clinical_link($in + ['action' => 'remove'], clinical_rel(), [5, 20, 6]);
+    $missing = clinical_link($in + ['action' => 'remove'], clinical_rel(), [99, 5, 20, 6]);
+
+    expect($duplicated['args']['fields'])->toBe(['physician_locations' => [5, 6, 20]])
+        ->and($middle['args']['fields'])->toBe(['physician_locations' => [5, 6]])
+        ->and($missing['args']['fields'])->toBe(['physician_locations' => [5, 6]]);
+});
+
+it('lets a user link only from a source type that was named and exists', function (): void {
+    Functions\when('post_type_exists')->alias(static fn (string $type): bool => $type !== '');
+    Functions\when('get_post_type_object')->justReturn(null);
+    Functions\when('is_post_type_hierarchical')->justReturn(false);
+    Functions\when('current_user_can')->alias(static fn (string $cap): bool => $cap === 'edit_posts');
+    $permission = Clinical::definitions()['link-content']['permission'];
+
+    expect($permission([]))->toBeFalse()->and($permission(['from_type' => 'provider']))->toBeTrue();
+});
+
+it('takes a single field value as a list of one, and replays an unreadable match as an error record', function (): void {
+    Functions\when('get_posts')->justReturn([41]);
+    Patchwork\redefine([Content_Reader::class, 'read'], static fn (int $id): WP_Error => new WP_Error('uamswp_no_post', 'Gone.'));
+
+    $replay = clinical_write('treatment', 0, ['client_token' => 'tok']);
+    $fields = clinical_write('treatment', 0, ['fields' => 'x']);
+
+    expect($replay['result']['idempotent_replay'])->toBeTrue()
+        ->and($fields['args']['fields'])->toBe(['x']);
+});
+
+it('falls back to the generic edit and publish capabilities when the post type object is missing', function (): void {
+    Functions\when('get_post_type_object')->justReturn(null);
+
+    $caps = (new ReflectionMethod(Clinical::class, 'caps'))->invoke(null, 'provider');
+
+    expect($caps)->toBe(['edit' => 'edit_posts', 'publish' => 'publish_posts']);
 });
