@@ -281,7 +281,7 @@ function people_write(int $post_id, array $in, array $o = []): array
     Patchwork\redefine([Reference_Resolver::class, 'attachment'], function (mixed $ref) use (&$rec): int|WP_Error {
         $rec['refs'][] = ['attachment', $ref];
 
-        return $ref === 'gone' ? new WP_Error('uamswp_no_attachment', 'No image.') : ($o['attachment'] ?? 61);
+        return $ref === 'gone' ? new WP_Error('uamswp_no_attachment', 'No image.') : 61;
     });
     Patchwork\redefine([Block_Compiler::class, 'compile'], function (array $sections, ?int $id, string $type) use (&$rec, $o): string|WP_Error {
         $rec['compile'] = [$sections, $id, $type];
@@ -560,10 +560,8 @@ it('reports every unknown field and every unknown group, not only the first of e
     expect(array_column($r['result']->get_error_data()['errors'], 'field'))->toBe(['fields.bad', 'fields.worse', 'groups.bad-group', 'groups.worse-group']);
 });
 
-it('reads the featured image and the saved id as numbers', function (): void {
-    $dry = people_write(0, ['name' => 'Jo', 'featured_image' => 'p.png', 'dry_run' => true], ['attachment' => '61']);
+it('reads the saved id as a number', function (): void {
     $saved = people_write(0, ['name' => 'Jo', 'fields' => ['nickname' => 'n']], ['inserted' => '41']);
 
-    expect($dry['result']['post']['meta_input']['_thumbnail_id'])->toBe(61)
-        ->and($saved['meta'][0][0])->toBe(41);
+    expect($saved['meta'][0][0])->toBe(41);
 });

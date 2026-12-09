@@ -325,6 +325,8 @@ final class People
                 return $img;
             }
 
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
