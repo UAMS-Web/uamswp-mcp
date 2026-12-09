@@ -14,6 +14,9 @@ defined('ABSPATH') || exit;
 final class Acf_Schema
 {
     /** Field types that carry no data and are never accepted as input. */
+    // Read when the class compiles, which line coverage does not record, so no test reaches these
+    // mutants; WriterSchemaLayoutTypesTest pins the list and that each type is left out.
+    // @pest-mutate-ignore: RemoveArrayItem
     const LAYOUT_TYPES = ['tab', 'accordion', 'message', 'acfe_dynamic_message', 'acfe_button', 'acfe_hidden'];
 
     /**
