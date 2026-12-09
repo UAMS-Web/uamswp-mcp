@@ -13,6 +13,9 @@ declare(strict_types=1);
 if (! class_exists('WP_Query')) {
     final class WP_Query
     {
+        /** @var array<mixed> The posts a test sets after construction. */
+        public array $posts = [];
+
         /** @param array<string, mixed> $query_vars */
         public function __construct(public array $query_vars = []) {}
 
