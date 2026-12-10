@@ -181,8 +181,10 @@ jobs:
         env:
           SOURCE: ${{ matrix.source }}
         run: |
+          set -o pipefail
           rc=0
-          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --mutate --path="$SOURCE" --no-cache > mutate-integration.log 2>&1 || rc=$?
+          # Filtered before it reaches the disk, since the log is printed and uploaded.
+          tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml --mutate --path="$SOURCE" --no-cache 2>&1 | bin/hide-fetched-source.sh > mutate-integration.log || rc=$?
           echo "integration pest exit status $rc" | tee -a mutate.status
           cat mutate-integration.log
       - name: Prove both trees give each mutant the same ID

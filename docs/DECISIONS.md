@@ -72,6 +72,6 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 
 **Why.** uams-2020 is a Genesis child theme, and CI has no source for Genesis: wordpress.org does not serve it and the organization holds no copy.
 
-**Rejected.** Providing Genesis to CI with a token, which would have let the theme's block tests run there. Those tests keep skipping in CI and run only where the theme is installed.
+**Rejected.** Providing Genesis to CI with a token, which would have let the theme's block tests run there. Those tests keep skipping in CI and run only where the theme is installed. The tests of the custom database tables also skip there, because the pinned Find-a-Doc defines no `ACFCDT_JSON_DIR`.
 
 **Companion.** #129 (`## Scope`).

@@ -162,6 +162,23 @@ if (! class_exists('\\WP\\MCP\\Core\\McpAdapter')) {
         : "the MCP Adapter plugin: no {$adapter}";
 }
 
+/*
+ * A companion that is installed but did not register what it provides would leave its tests
+ * skipping, and the run green.
+ */
+$registers = [
+    'advanced-custom-fields-pro/acf.php' => static fn () => function_exists('acf_save_post'),
+    'uamswp-find-a-doc/uamswp-find-a-doc.php' => static fn () => post_type_exists('provider'),
+    'uamswp-people-showcase/uamspeople.php' => static fn () => post_type_exists('uamspeople'),
+    'uamswp-minervakb/uamswp-minervakb.php' => static fn () => post_type_exists('kb'),
+];
+
+foreach ($registers as $plugin => $registered) {
+    if (file_exists(WP_PLUGIN_DIR.'/'.$plugin) && ! $registered()) {
+        $missing[] = "{$plugin} is installed but did not register what it provides";
+    }
+}
+
 if ($missing !== []) {
     fwrite(
         STDERR,

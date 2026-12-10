@@ -117,7 +117,10 @@ jobs:
           COMPANION_READ_TOKEN: ${{ secrets.COMPANION_READ_TOKEN }}
           COMPANIONS_OPTIONAL: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) || github.actor == 'dependabot[bot]' }}
         run: bin/fetch-companions.sh "$WP_TESTS_ABSPATH/wp-content/plugins"
-      - run: composer test:integration
+      # The log of this public repository must not show a fetched plugin's source. `shell: bash` sets
+      # pipefail, so the step still fails when the tests do.
+      - run: composer test:integration 2>&1 | bin/hide-fetched-source.sh
+        shell: bash
 
   # The one check a ruleset requires from this workflow. Keep `needs:` naming the call and every
   # plain job above; the chain's `aggregate-needs` job checks it.
