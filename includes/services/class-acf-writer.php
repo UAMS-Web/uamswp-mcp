@@ -125,7 +125,7 @@ final class Acf_Writer
         $this->warnings = [];
         $post_type = $args['post_type'];
         $post_id = Value::int($args['post_id'] ?? 0);
-        $post_fields = (array) ($args['post'] ?? []);
+        $post_fields = Value::lookup($args['post'] ?? null);
         $values_by_name = (array) ($args['fields'] ?? []);
         $reject = (array) ($args['reject'] ?? []);
         $dry_run = ! empty($args['dry_run']);
@@ -471,7 +471,7 @@ final class Acf_Writer
                     return null;
                 }
 
-                return $this->convert_sub_fields((array) ($field['sub_fields'] ?? []), $value, $errors, $path);
+                return $this->convert_sub_fields(Value::lookup($field['sub_fields'] ?? null), $value, $errors, $path);
 
             case 'repeater':
                 if (! is_array($value)) {
@@ -495,7 +495,7 @@ final class Acf_Writer
                         return null;
                     }
 
-                    $rows['row-'.$i] = $this->convert_sub_fields((array) ($field['sub_fields'] ?? []), $row, $errors, "{$path}[{$i}]");
+                    $rows['row-'.$i] = $this->convert_sub_fields(Value::lookup($field['sub_fields'] ?? null), $row, $errors, "{$path}[{$i}]");
                     $i++;
                 }
 
@@ -806,14 +806,14 @@ final class Acf_Writer
     private function form_shape_subs(array $field, array $values, array $context, array $by_key): array
     {
         $sub_by_key = $by_key;
-        foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+        foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
             $sub = Value::expect_array($sub);
             $sub_by_key[Value::key($sub['key'])] = $sub;
         }
 
         $siblings = array_merge($context, $values);
         $subs = [];
-        foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+        foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
             $sub = Value::expect_array($sub);
             $subs[Value::key($sub['key'])] = $sub;
         }

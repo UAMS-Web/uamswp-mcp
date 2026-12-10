@@ -10,15 +10,10 @@
  * already defined. enclosing_tab() caches by field group, so each test that
  * reads tabs uses a field group of its own.
  *
- * Pest mutation (October 9, 2026, PHP 8.4): 327 of 342 mutants fail a test.
- * The 15 left remove casts or a trim() that cannot change a result:
- * - trim() around wp_strip_all_tags(), and (string) before it: WordPress's
- *   wp_strip_all_tags() trims, turns null into "" and takes any scalar;
- * - (array) before ACF's choices and sub_fields, and (string) on a field's
- *   parent: ACF supplies arrays, and a parent is only compared with "";
- * - (string) on a choice key: only a string key can be "";
- * - (int) on the stored width and height, and on the ID printed with %d:
- *   they are compared and printed as numbers either way.
+ * Casts and a trim() that no test could observe were removed from the source rather than
+ * annotated: wp_strip_all_tags() trims and takes any scalar, ACF's choices and sub_fields are read
+ * through Value::lookup() and Value::each(), a choice key is compared with "" as it is, and the
+ * stored width and height and the printed ID are read with Value::int().
  *
  * @see includes/services/class-acf-schema.php
  */
@@ -33,9 +28,6 @@ use UamswpMcp\Tests\Support\UnitTestCase;
 
 final class AcfSchemaTest extends UnitTestCase
 {
-    /**
-     * @return void
-     */
     protected function setUp(): void
     {
         parent::setUp();
@@ -43,7 +35,6 @@ final class AcfSchemaTest extends UnitTestCase
     }
 
     /**
-     * @param  string  $type
      * @param  array<string, mixed>  $more
      * @return array<string, mixed>
      */
@@ -56,7 +47,6 @@ final class AcfSchemaTest extends UnitTestCase
      * ACF field groups for one location: group key => fields.
      *
      * @param  array<string, array<int, array<string, mixed>>>  $groups
-     * @return void
      */
     private static function fieldGroups(array $groups): void
     {
@@ -66,9 +56,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* Without ACF (absent first) ----------------------------------------- */
 
-    /**
-     * @return void
-     */
     public function test_without_acf_there_are_no_fields_and_nothing_deprecated(): void
     {
         if (function_exists('acf_get_field_groups')) {
@@ -82,9 +69,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* fields_for(), deprecated_names(), json_schema() --------------------- */
 
-    /**
-     * @return void
-     */
     public function test_fields_are_read_across_groups_by_name_without_layout_fields(): void
     {
         $asked = [];
@@ -104,9 +88,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame([['post_type' => 'zz'], ['post_type' => 'zz']], $asked);
     }
 
-    /**
-     * @return void
-     */
     public function test_fields_under_a_deprecated_tab_are_listed_until_the_next_tab(): void
     {
         self::fieldGroups([
@@ -127,9 +108,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame(['old_one', 'old_two'], Acf_Schema::deprecated_names(['post_type' => 'zz']), 'not the message field; a new group starts outside the tab');
     }
 
-    /**
-     * @return void
-     */
     public function test_the_schema_requires_required_fields_unless_conditional_and_leaves_out_excluded_ones(): void
     {
         self::fieldGroups([
@@ -150,9 +128,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertFalse($schema['additionalProperties']);
     }
 
-    /**
-     * @return void
-     */
     public function test_a_schema_with_nothing_required_has_no_required_list(): void
     {
         self::fieldGroups(['group_a' => [self::field('text', ['key' => 'field_a', 'name' => 'a'])]]);
@@ -162,9 +137,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* enclosing_tab() ---------------------------------------------------- */
 
-    /**
-     * @return void
-     */
     public function test_a_field_belongs_to_the_tab_before_it_until_an_endpoint(): void
     {
         $tab = self::field('tab', ['key' => 'field_tab', 'name' => '']);
@@ -184,9 +156,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertNull(Acf_Schema::enclosing_tab(['key' => 'field_unknown', 'parent' => 'group_tabs_1']));
     }
 
-    /**
-     * @return void
-     */
     public function test_a_field_with_no_group_or_an_unreadable_group_has_no_tab(): void
     {
         $asked = [];
@@ -202,9 +171,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertNull(Acf_Schema::enclosing_tab(['key' => 'field_in', 'parent' => 'group_tabs_3']));
     }
 
-    /**
-     * @return void
-     */
     public function test_a_group_is_read_once(): void
     {
         $reads = 0;
@@ -222,9 +188,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* field_schema(): descriptions and defaults --------------------------- */
 
-    /**
-     * @return void
-     */
     public function test_the_description_joins_label_instructions_and_condition_notes(): void
     {
         $this->assertSame('Phone. Main line only.', Acf_Schema::field_schema(self::field('text', ['label' => ' <b>Phone</b> ', 'instructions' => ' <i>Main line only.</i> ']))['description']);
@@ -239,9 +202,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('', Acf_Schema::field_schema(['type' => 'text'])['description'], 'no label');
     }
 
-    /**
-     * @return void
-     */
     public function test_a_scalar_default_is_offered_and_every_fragment_names_its_acf_type(): void
     {
         $this->assertSame(['type' => 'string', 'description' => 'F', 'default' => 'x', 'x-acf-type' => 'text'], Acf_Schema::field_schema(self::field('text', ['default_value' => 'x'])));
@@ -252,9 +212,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* field_schema(): each type ------------------------------------------- */
 
-    /**
-     * @return void
-     */
     public function test_text_like_types_are_strings_with_their_length_limit(): void
     {
         foreach (['text', 'textarea', 'wysiwyg', 'email', 'url', 'password', 'maskfield', 'color_picker'] as $type) {
@@ -264,9 +221,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame(40, Acf_Schema::field_schema(self::field('text', ['maxlength' => '40']))['maxLength']);
     }
 
-    /**
-     * @return void
-     */
     public function test_numbers_and_yes_no(): void
     {
         $this->assertSame('number', Acf_Schema::field_schema(self::field('number'))['type']);
@@ -274,9 +228,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('boolean', Acf_Schema::field_schema(self::field('true_false'))['type']);
     }
 
-    /**
-     * @return void
-     */
     public function test_choices_are_listed_as_values_and_labels(): void
     {
         $choices = ['a' => '<b>Apple</b>', 2 => 'Two', '' => 'None'];
@@ -293,9 +244,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('array', Acf_Schema::field_schema(self::field('select', ['choices' => $choices, 'multiple' => 1]))['type']);
     }
 
-    /**
-     * @return void
-     */
     public function test_choices_without_options_take_any_value_and_long_lists_are_cut(): void
     {
         $none = Acf_Schema::field_schema(self::field('select'));
@@ -309,9 +257,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertStringEndsWith('59 = 59; 60 = 60.', $many['description'], 'the first 60 are described');
     }
 
-    /**
-     * @return void
-     */
     public function test_terms_by_name_slug_or_id(): void
     {
         $one = Acf_Schema::field_schema(self::field('taxonomy', ['taxonomy' => 'region']));
@@ -327,9 +272,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('Term name, slug, or ID in taxonomy  F Taxonomy: .', Acf_Schema::field_schema(self::field('taxonomy'))['description'], 'no taxonomy named');
     }
 
-    /**
-     * @return void
-     */
     public function test_posts_by_title_slug_or_id(): void
     {
         $one = Acf_Schema::field_schema(self::field('post_object', ['post_type' => ['provider', 'location']]));
@@ -343,9 +285,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('array', Acf_Schema::field_schema(self::field('post_object', ['multiple' => 1]))['type']);
     }
 
-    /**
-     * @return void
-     */
     public function test_media_users_links_dates_and_maps(): void
     {
         $this->assertSame(
@@ -374,9 +313,6 @@ final class AcfSchemaTest extends UnitTestCase
         );
     }
 
-    /**
-     * @return void
-     */
     public function test_a_group_lists_its_sub_fields_and_no_others(): void
     {
         $s = Acf_Schema::field_schema(self::field('group', ['sub_fields' => [
@@ -390,9 +326,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame([], Acf_Schema::field_schema(self::field('group'))['properties']);
     }
 
-    /**
-     * @return void
-     */
     public function test_a_repeater_describes_one_row_and_its_limits(): void
     {
         $s = Acf_Schema::field_schema(self::field('repeater', [
@@ -421,9 +354,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame([], Acf_Schema::field_schema(self::field('repeater'))['items']['properties']);
     }
 
-    /**
-     * @return void
-     */
     public function test_flexible_content_clones_and_unknown_types(): void
     {
         $this->assertSame(
@@ -445,9 +375,6 @@ final class AcfSchemaTest extends UnitTestCase
 
     /* image_size_problem() ------------------------------------------------ */
 
-    /**
-     * @return void
-     */
     public function test_image_sizes_are_checked_against_each_limit(): void
     {
         Functions\when('wp_get_attachment_metadata')->alias(static fn (int $id) => match ($id) {
@@ -468,9 +395,6 @@ final class AcfSchemaTest extends UnitTestCase
         $this->assertSame('Image 1 is 300x200; this field allows at most 1 pixels wide.', Acf_Schema::image_size_problem(['max_width' => 1], 1), 'attachment 1 is checked like any other');
     }
 
-    /**
-     * @return void
-     */
     public function test_values_that_are_not_measurable_images_are_left_to_other_checks(): void
     {
         $asked = [];

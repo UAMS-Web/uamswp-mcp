@@ -1025,7 +1025,7 @@ it('stops testing a condition group at the first rule that fails', function (): 
 
         return false;
     });
-    $field = ['conditional_logic' => [[['field' => 'field_a', 'operator' => '==', 'value' => 'x'], ['field' => 'field_b', 'operator' => '==', 'value' => 'y']]]];
+    $field = ['conditional_logic' => [[['field' => 'field_a', 'operator' => '==', 'value' => 'x'], ['field' => 'gone', 'operator' => '==', 'value' => 'y']]]];
     $by_key = ['field_a' => ['key' => 'field_a'], 'field_b' => ['key' => 'field_b']];
 
     $met = Acf_Writer::conditions_met($field, ['field_a' => 'no'], $by_key);

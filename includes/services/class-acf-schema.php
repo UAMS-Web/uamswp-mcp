@@ -109,7 +109,7 @@ final class Acf_Schema
                     continue;
                 }
 
-                if ($in_deprecated && ! in_array($field['type'], array_diff(self::LAYOUT_TYPES, ['tab']), true)) {
+                if ($in_deprecated && ! in_array(Value::str($field['type']), self::LAYOUT_TYPES, true)) {
                     $names[] = Value::str($field['name']);
                 }
             }
@@ -168,9 +168,10 @@ final class Acf_Schema
      */
     public static function field_schema(array $field): array
     {
-        $desc = trim(wp_strip_all_tags(Value::str($field['label'] ?? '')));
+        // wp_strip_all_tags() trims its result, so no trim() is needed around it.
+        $desc = wp_strip_all_tags(Value::str($field['label'] ?? ''));
         if (! empty($field['instructions'])) {
-            $desc .= '. '.trim(wp_strip_all_tags(Value::str($field['instructions'])));
+            $desc .= '. '.wp_strip_all_tags(Value::str($field['instructions']));
         }
 
         if (self::is_conditional($field)) {
@@ -208,11 +209,11 @@ final class Acf_Schema
             case 'radio':
             case 'button_group':
             case 'checkbox':
-                $choices = array_keys((array) ($field['choices'] ?? []));
+                $choices = array_keys(Value::lookup($field['choices'] ?? null));
                 $choices = array_values(
                     array_filter(
                         $choices,
-                        static fn (int|string $c): bool => (string) $c !== ''
+                        static fn (int|string $c): bool => $c !== ''
                     )
                 );
                 $one = ['type' => ['string', 'integer']];
@@ -226,8 +227,8 @@ final class Acf_Schema
                     'items' => $one,
                 ] : $one;
                 $labels = [];
-                foreach ((array) ($field['choices'] ?? []) as $val => $label) {
-                    $labels[] = $val.' = '.wp_strip_all_tags(Value::str($label));
+                foreach (Value::each($field['choices'] ?? []) as $val => $label) {
+                    $labels[] = Value::str($val).' = '.wp_strip_all_tags(Value::str($label));
                 }
 
                 if ($labels !== []) {
@@ -331,7 +332,7 @@ final class Acf_Schema
                     'properties' => [],
                     'additionalProperties' => false,
                 ];
-                foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
                     $sub = Value::expect_array($sub);
                     if (in_array($sub['type'], self::LAYOUT_TYPES, true)) {
                         continue;
@@ -349,7 +350,7 @@ final class Acf_Schema
                     'additionalProperties' => false,
                 ];
                 $req = [];
-                foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
                     $sub = Value::expect_array($sub);
                     if (in_array($sub['type'], self::LAYOUT_TYPES, true)) {
                         continue;
@@ -393,7 +394,7 @@ final class Acf_Schema
                     'type' => 'object',
                     'properties' => [],
                 ];
-                foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
                     $sub = Value::expect_array($sub);
                     $s['properties'][Value::key($sub['name'])] = self::field_schema($sub);
                 }
@@ -441,18 +442,18 @@ final class Acf_Schema
             return null;
         }
 
-        $w = (int) $meta['width'];
-        $h = (int) $meta['height'];
+        $w = Value::int($meta['width']);
+        $h = Value::int($meta['height']);
         $min_w = Value::int($field['min_width'] ?? 0);
         $min_h = Value::int($field['min_height'] ?? 0);
         $max_w = Value::int($field['max_width'] ?? 0);
         $max_h = Value::int($field['max_height'] ?? 0);
         if (($min_w && $w < $min_w) || ($min_h && $h < $min_h)) {
-            return sprintf('Image %d is %dx%d; this field needs at least %s.', (int) $value, $w, $h, self::size_text($min_w, $min_h));
+            return sprintf('Image %d is %dx%d; this field needs at least %s.', Value::int($value), $w, $h, self::size_text($min_w, $min_h));
         }
 
         if (($max_w && $w > $max_w) || ($max_h && $h > $max_h)) {
-            return sprintf('Image %d is %dx%d; this field allows at most %s.', (int) $value, $w, $h, self::size_text($max_w, $max_h));
+            return sprintf('Image %d is %dx%d; this field allows at most %s.', Value::int($value), $w, $h, self::size_text($max_w, $max_h));
         }
 
         return null;
