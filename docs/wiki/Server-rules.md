@@ -1,6 +1,6 @@
 # Server rules
 
-These hold whatever the client is asked to do. Written against v0.5.6.
+These hold whatever the client is asked to do.
 
 - New pages, posts and records are drafts. Publishing goes through `set-status` with `confirm: true` and the publish permission for that content type.
 - Changes to published content wait for an administrator: see [Review and undo](Review-and-undo.md).

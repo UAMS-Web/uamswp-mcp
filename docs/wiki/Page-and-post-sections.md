@@ -1,6 +1,6 @@
 # Page and post sections
 
-Page, post and knowledge base content is sent as a list of sections, in order. The plugin turns them into the blocks the editor would have saved, checking each against the site's own block fields and the template's list of allowed blocks. Written against v0.5.6.
+Page, post and knowledge base content is sent as a list of sections, in order. The plugin turns them into the blocks the editor would have saved, checking each against the site's own block fields and the template's list of allowed blocks.
 
 ## Section types
 

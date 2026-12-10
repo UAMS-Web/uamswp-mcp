@@ -1,6 +1,6 @@
 # Settings
 
-**Settings > UAMSWP MCP**, for administrators, per site. Written against v0.5.6.
+**Settings > UAMSWP MCP**, for administrators, per site.
 
 | Setting | Default | Effect |
 | --- | --- | --- |

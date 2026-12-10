@@ -1,6 +1,6 @@
 # Review and undo
 
-An AI change to content that visitors can see does not apply on its own. An administrator decides it. Written against v0.5.6.
+An AI change to content that visitors can see does not apply on its own. An administrator decides it.
 
 ## What is held
 
