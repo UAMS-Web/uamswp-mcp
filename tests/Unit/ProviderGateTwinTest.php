@@ -972,3 +972,18 @@ it('goes on to the second custom table when the first does not exist', function 
 
     expect($rec['db']->of('delete'))->toBe([['delete', 'wp_uamswp_locations', ['post_id' => 41]]]);
 });
+
+it('leaves out a shown group sub-field whose value is not usable, and notes a FacetWP index of one row', function (): void {
+    gsetup([
+        'defs' => gdefs(gf('g', 'group', ['sub_fields' => [gf('off'), gf('tax', 'taxonomy', ['taxonomy' => 'nowhere']), gf('on')]])),
+        'values' => [5 => ['field_g' => ['field_off' => false, 'field_tax' => [3], 'field_on' => 'yes']]],
+    ]);
+
+    $out = (new Provider_Gate)->build_input(5);
+    $counts = static fn (string $m, string $q): mixed => $m === 'get_var' && str_contains($q, 'SHOW TABLES') ? (str_contains($q, 'facetwp_index') ? 'wp_facetwp_index' : null) : ($m === 'get_var' ? (str_contains($q, 'post_id = 5') ? '1' : '0') : null);
+    gsetup(gpair(['db' => $counts, 'status' => [9 => 'publish']]));
+    $one = (new Provider_Gate)->compare(5, 9);
+
+    expect($out['input'])->toBe(['g' => ['on' => 'yes']])
+        ->and($one['diffs'])->toBe([['what' => 'facetwp_index', 'reference' => '1 rows', 'twin' => '0 rows']]);
+});
