@@ -33,10 +33,12 @@ if (! class_exists('WP_Post')) {
 
         public string $post_content = '';
 
-        /** @param array<string, mixed> $props */
-        public function __construct(array $props = [])
+        public string $filter = '';
+
+        /** @param array<string, mixed>|object $props */
+        public function __construct(array|object $props = [])
         {
-            foreach ($props as $name => $value) {
+            foreach ((array) $props as $name => $value) {
                 $this->{$name} = $value;
             }
         }
