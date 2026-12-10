@@ -36,10 +36,11 @@
  *         1 = the arguments are wrong, a call failed, or the read-back disagrees.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
-import { pathToFileURL } from 'node:url'
+import { existsSync, readFileSync, realpathSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { repoFromRemote } from './watch-github.mjs'
+import { resolve } from 'node:path'
 
 export const HANDED_BACK = 'handed-back'
 
@@ -162,7 +163,19 @@ export function postVerdict({ pr, bodyFile, handBack, repo }, run) {
     return { comment, handedBack, labels, warning }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// import.meta.url is the real path, so argv[1] is resolved through any symlink before the
+// comparison; otherwise a run through a symlinked directory (macOS /tmp, a subst drive)
+// would skip the entry block and exit 0 having done nothing.
+function invokedDirectly() {
+    if (!process.argv[1]) return false
+    try {
+        return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+        return false
+    }
+}
+
+if (invokedDirectly()) {
     try {
         const run = (command, args) => execFileSync(command, args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
         const options = parseArgs(process.argv.slice(2))
