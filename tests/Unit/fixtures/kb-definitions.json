@@ -1,0 +1,260 @@
+{
+    "create-kb-article": {
+        "label": "Create KB article",
+        "description": "Create a draft knowledge base article with topics, tags, and related articles.",
+        "input": {
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object"
+                },
+                "description": "Section spec (prose markdown, html, or UAMS blocks). MinervaKB shortcodes may be used inside html sections: [mkb-tip], [mkb-warning], [mkb-info], [mkb-related]."
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace"
+            },
+            "topics": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                },
+                "description": "Topic names, slugs, or IDs (kbtopic)"
+            },
+            "tags": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "related_articles": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                }
+            },
+            "restrict_role": {
+                "type": "string",
+                "description": "Optional role slug to restrict readers (MinervaKB content restriction)."
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            },
+            "client_token": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "title"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "update-kb-article": {
+        "label": "Update KB article",
+        "description": "Partial update of a knowledge base article.",
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "title": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "excerpt": {
+                "type": "string"
+            },
+            "sections": {
+                "type": "array",
+                "items": {
+                    "type": "object"
+                },
+                "description": "Section spec (prose markdown, html, or UAMS blocks). MinervaKB shortcodes may be used inside html sections: [mkb-tip], [mkb-warning], [mkb-info], [mkb-related]."
+            },
+            "content_mode": {
+                "type": "string",
+                "enum": [
+                    "replace",
+                    "append"
+                ],
+                "default": "replace"
+            },
+            "topics": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                },
+                "description": "Topic names, slugs, or IDs (kbtopic)"
+            },
+            "tags": {
+                "type": "array",
+                "items": {
+                    "type": "string"
+                }
+            },
+            "related_articles": {
+                "type": "array",
+                "items": {
+                    "type": [
+                        "string",
+                        "integer"
+                    ]
+                }
+            },
+            "restrict_role": {
+                "type": "string",
+                "description": "Optional role slug to restrict readers (MinervaKB content restriction)."
+            },
+            "featured_image": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            },
+            "client_token": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "post_id"
+        ],
+        "permission": "__closure__",
+        "idempotent": true,
+        "execute": "__closure__"
+    },
+    "search-kb": {
+        "label": "Search KB",
+        "description": "Search knowledge base articles by text, optionally within a topic.",
+        "readonly": true,
+        "input": {
+            "query": {
+                "type": "string"
+            },
+            "topic": {
+                "type": [
+                    "string",
+                    "integer"
+                ]
+            },
+            "limit": {
+                "type": "integer",
+                "default": 20,
+                "maximum": 100
+            }
+        },
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Kb::search"
+    },
+    "list-kb-topics": {
+        "label": "List KB topics",
+        "description": "Knowledge base topics with hierarchy and article counts.",
+        "readonly": true,
+        "execute": "__closure__"
+    },
+    "create-kb-topic": {
+        "label": "Create KB topic",
+        "description": "Create a knowledge base topic (optionally nested) with MinervaKB display settings.",
+        "input": {
+            "name": {
+                "type": "string"
+            },
+            "slug": {
+                "type": "string"
+            },
+            "description": {
+                "type": "string"
+            },
+            "parent": {
+                "type": [
+                    "string",
+                    "integer"
+                ]
+            },
+            "icon": {
+                "type": "string",
+                "description": "Font Awesome class, e.g. fa-book"
+            },
+            "color": {
+                "type": "string",
+                "description": "Hex color"
+            },
+            "image": {
+                "type": [
+                    "integer",
+                    "string"
+                ]
+            }
+        },
+        "required": [
+            "name"
+        ],
+        "permission": "__closure__",
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Kb::create_topic"
+    },
+    "create-faq": {
+        "label": "Create FAQ",
+        "description": "Create a MinervaKB FAQ entry (question as title, answer as content).",
+        "input": {
+            "question": {
+                "type": "string"
+            },
+            "answer": {
+                "type": "string",
+                "description": "Markdown"
+            },
+            "category": {
+                "type": [
+                    "string",
+                    "integer"
+                ],
+                "description": "mkb_faq_category name, slug, or ID"
+            }
+        },
+        "required": [
+            "question",
+            "answer"
+        ],
+        "permission": "__closure__",
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Kb::create_faq"
+    },
+    "kb-feedback-summary": {
+        "label": "KB feedback summary",
+        "description": "Views, likes, dislikes, and recent feedback per article so you can find underperforming articles.",
+        "readonly": true,
+        "input": {
+            "limit": {
+                "type": "integer",
+                "default": 50,
+                "maximum": 500
+            }
+        },
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Kb::feedback_summary"
+    }
+}

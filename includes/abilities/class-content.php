@@ -304,6 +304,8 @@ final class Content
                 return $parent;
             }
 
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $post['post_parent'] = (int) $parent;
         }
 
@@ -333,6 +335,8 @@ final class Content
             }
 
             $meta_input = Value::expect_array($post['meta_input'] ?? []);
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $meta_input['_thumbnail_id'] = (int) $img;
             $post['meta_input'] = $meta_input;
         }

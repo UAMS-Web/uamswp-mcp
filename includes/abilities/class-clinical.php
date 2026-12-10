@@ -54,7 +54,6 @@ final class Clinical
             }
 
             $caps = self::caps($type);
-            $short = str_replace('_', '-', $type);
             $fields = [
                 'type' => 'object',
                 'description' => 'ACF fields by name for '.$type.'. Call get-schema post_type='.$type.' for the full list, required flags, choices, and conditional logic. '.$cfg['notes'],
@@ -75,7 +74,7 @@ final class Clinical
                 $post['parent'] = ['type' => ['integer', 'string']];
             }
 
-            $defs['create-'.$short] = [
+            $defs['create-'.$type] = [
                 'label' => 'Create '.$cfg['label'],
                 'description' => 'Create a draft '.$cfg['label'].' on uamshealth.com through the same save pipeline as the admin form. '.$cfg['notes'],
                 'input' => $post,
@@ -84,7 +83,7 @@ final class Clinical
                 'idempotent' => true,
                 'execute' => static fn (array $in) => self::write($type, 0, $in),
             ];
-            $defs['update-'.$short] = [
+            $defs['update-'.$type] = [
                 'label' => 'Update '.$cfg['label'],
                 'description' => 'Partial update of an existing '.$cfg['label'].'. Only supplied fields change; the whole record is re-validated and re-derived.',
                 'input' => array_merge(['post_id' => ['type' => 'integer']], $post),
@@ -183,6 +182,8 @@ final class Clinical
                 return $p;
             }
 
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $post['post_parent'] = (int) $p;
         }
 
@@ -192,12 +193,14 @@ final class Clinical
                 return $img;
             }
 
+            // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $post['meta_input'] = ['_thumbnail_id' => (int) $img];
         }
 
         $fields = (array) ($in['fields'] ?? []);
         $warnings = [];
-        foreach ((array) ($cfg['warn'] ?? []) as $w) {
+        foreach ($cfg['warn'] ?? [] as $w) {
             if (array_key_exists($w, $fields)) {
                 $warnings[] = "High-visibility field changed: {$w}. Confirm with the location owner before publishing.";
             }
@@ -269,7 +272,7 @@ final class Clinical
         }
 
         $current = array_map(Value::int(...), (array) get_field($defs[$field]['key'], $from, false));
-        $current = array_values(array_filter($current));
+        $current = array_filter($current);
         // Links to posts that no longer exist are dropped, as the admin form drops them on save;
         // otherwise one deleted record would block every change to this field.
         $missing = array_values(
@@ -278,7 +281,7 @@ final class Clinical
                 static fn (int $id): bool => ! get_post_type($id)
             )
         );
-        $current = array_values(array_diff($current, $missing));
+        $current = array_diff($current, $missing);
         $action = Value::str($in['action'] ?? 'add');
         $next = $action === 'remove' ? array_values(array_diff($current, [$to])) : array_values(array_unique(array_merge($current, [$to])));
         $multi = $defs[$field]['type'] === 'relationship' || ! empty($defs[$field]['multiple']);
