@@ -555,11 +555,12 @@ final class Provider_Gate
             case 'clone':
                 $g = [];
                 $subs = Value::lookup($field['sub_fields'] ?? null);
+                $cells = Value::lookup($v);
                 foreach ($subs as $sub) {
                     $sub = Value::expect_array($sub);
                     $key = Value::key($sub['key']);
-                    if (is_array($v) && isset($v[$key]) && $this->usable_raw($sub, $v[$key]) && $this->sub_visible($sub, $v, $subs)) {
-                        $conv = $this->raw_to_names($sub, $v[$key]);
+                    if (isset($cells[$key]) && $this->usable_raw($sub, $cells[$key]) && $this->sub_visible($sub, $cells, $subs)) {
+                        $conv = $this->raw_to_names($sub, $cells[$key]);
                         if ($conv !== []) {
                             $g[Value::key($sub['name'])] = $conv;
                         }
