@@ -433,9 +433,10 @@ final class Block_Compiler
             return sprintf('%s (%s:%d)', $throwable->getMessage(), basename($throwable->getFile()), $throwable->getLine());
         } finally {
             // A template that throws can leave its own output buffers open; close them all.
+            // Without the ob_end_clean() call the loop never ends, so that mutant can only time out and no test can fail it.
+            // The marker sits on the loop, since one on the call itself does not stop a statement-removing mutator.
+            // @pest-mutate-ignore: RemoveFunctionCall
             while (ob_get_level() > $level) {
-                // Without this call the loop never ends, so the mutant can only time out and no test can fail it.
-                // @pest-mutate-ignore: RemoveFunctionCall
                 ob_end_clean();
             }
         }
