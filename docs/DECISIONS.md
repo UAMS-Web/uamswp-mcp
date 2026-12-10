@@ -75,3 +75,15 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** Providing Genesis to CI with a token, which would have let the theme's block tests run there. Those tests keep skipping in CI and run only where the theme is installed. The tests of the custom database tables also skip there, because the pinned Find-a-Doc defines no `ACFCDT_JSON_DIR`.
 
 **Companion.** #129 (`## Scope`).
+
+## 2026-12-10 Refuse a taxonomy value the user may not assign (#147)
+
+**Decision.** `Acf_Writer` refuses a write that carries a value for a Save Terms taxonomy field when the user lacks the taxonomy's `assign_terms` capability. The error names the field and nothing is saved. The check applies with every ACF PRO version. Decided by the project owner on #147.
+
+**Why.** Since 6.8.13, ACF PRO ignores such a value on save and the write reports success. A create would leave required taxonomy fields empty, and an automated caller can miss a warning.
+
+**Rejected.** Saving the rest with a warning: leaves a partly written record. Assigning the terms anyway: overrides the permission the site declares. Applying the check only from 6.8.13: sites would behave differently by installed version.
+
+**Residual.** Which roles defined outside Find-a-Doc may write these records without the capability has not been checked.
+
+**Companion.** #147 (`## Decision`).

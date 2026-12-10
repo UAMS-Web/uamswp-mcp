@@ -36,6 +36,8 @@
 | repeater | array of objects by sub-field name | `row-N` objects by sub-field key |
 | flexible_content | not supported | error |
 
+A value for a taxonomy field with Save Terms on is refused when the user lacks the taxonomy's `assign_terms` capability, because ACF PRO 6.8.13 and later ignores it and reports the save as done. The check applies with every ACF PRO version, and an empty value is refused too.
+
 Remote image URLs are refused; call `media-from-url` first so alt text is supplied on purpose.
 
 ## Steps

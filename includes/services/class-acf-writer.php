@@ -511,7 +511,20 @@ final class Acf_Writer
 
             case 'taxonomy':
                 $taxonomy = $field['taxonomy'];
-                $multi = in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true);
+
+                // ACF PRO 6.8.13 ignores a Save Terms value the user may not assign and reports the
+                // save as done, so refuse it here, on every ACF PRO version (#147).
+                $saved_to = empty($field['save_terms']) ? false : get_taxonomy(Value::expect_string($taxonomy));
+                if ($saved_to && ! current_user_can($saved_to->cap->assign_terms)) {
+                    $errors[] = [
+                        'field' => $path,
+                        'message' => 'Your account may not assign '.$saved_to->name.' terms, so this field cannot be set. Leave it out, or ask someone who may.',
+                    ];
+
+                    return null;
+                }
+
+                $multi =in_array($field['field_type'] ?? 'select', ['multi_select', 'checkbox'], true);
                 $items = $multi ? (array) $value : [$value];
                 $ids = [];
                 foreach ($items as $item) {
