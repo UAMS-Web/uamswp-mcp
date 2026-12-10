@@ -51,10 +51,11 @@ final class ClinicalWriterTest extends IntegrationTestCase {
 		// The Phase 0 gate on this provider: rebuild it as input, write a twin, compare. No featured
 		// image here, which is the case where the gate once stored "0" (1058617 on uamshealth.com).
 		// A link to a location that was deleted since, as on 40 providers on uamshealth.com; the form
-		// drops it on save, so the gate does too.
+		// drops it on save, so the gate does too. The link is planted after the deletion, because
+		// Find-a-Doc now removes a post's links as it is deleted.
 		$gone = self::factory()->post->create( array( 'post_type' => 'location', 'post_status' => 'publish' ) );
-		update_post_meta( $id, 'physician_locations', array_merge( array_map( 'strval', (array) get_post_meta( $id, 'physician_locations', true ) ), array( (string) $gone ) ) );
 		wp_delete_post( $gone, true );
+		update_post_meta( $id, 'physician_locations', array_merge( array_map( 'strval', (array) get_post_meta( $id, 'physician_locations', true ) ), array( (string) $gone ) ) );
 		$gate  = new \UAMSWP\MCP\Services\Provider_Gate();
 		$built = $gate->build_input( $id );
 		$this->assertStringContainsString( 'deleted post', implode( ' ', $built['skipped'] ) );

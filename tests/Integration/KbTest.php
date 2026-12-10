@@ -42,7 +42,7 @@ final class KbTest extends IntegrationTestCase {
 			$this->markTestSkipped( 'Needs MinervaKB (bin/setup-local-tests.sh links it).' );
 		}
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
-		if ( 'test_an_unknown_topic_or_related_article_creates_nothing' === $this->getName( false ) ) {
+		if ( 'test_an_unknown_topic_or_related_article_creates_nothing' === $this->name() ) {
 			$this->topic( 'Known topic' );
 		}
 	}
