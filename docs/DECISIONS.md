@@ -65,3 +65,13 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** The runner without the companions: `Clinical`, `Acf_Writer` and `Provider_Gate` stay unmeasurable. Mutating those classes locally on Windows: a different instrument from every other slice, which the proven caller patches for mutant children. Killing the mutants with mocked Unit tests: pins the mock, not the behavior.
 
 **Companion.** #123 (`## Decision` and the measurement record).
+
+## 2026-12-10 Fetch the companions into CI without the theme (#129)
+
+**Decision.** The CI `integration` job and the Integration mutation legs fetch ACF PRO, Find-a-Doc, People Showcase and MinervaKB, and not the uams-2020 theme. Decided by the project owner on #129. This narrows the 2026-12-07 entry, which named the theme.
+
+**Why.** uams-2020 is a Genesis child theme, and CI has no source for Genesis: wordpress.org does not serve it and the organization holds no copy.
+
+**Rejected.** Providing Genesis to CI with a token, which would have let the theme's block tests run there. Those tests keep skipping in CI and run only where the theme is installed. The tests of the custom database tables also skip there, because the pinned Find-a-Doc defines no `ACFCDT_JSON_DIR`.
+
+**Companion.** #129 (`## Scope`).

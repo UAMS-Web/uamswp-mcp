@@ -96,16 +96,15 @@ require_once $wpPhpunit.'/includes/functions.php';
 tests_add_filter('muplugins_loaded', static function () {
     /*
      * The plugins this one works with, each loaded only when the test install
-     * has it. The MCP Adapter is public; ACF PRO, Find-a-Doc, People Showcase
-     * and MinervaKB are licensed or private, so CI has none of them and the
-     * tests that need them skip themselves.
+     * has it, and the tests that need a missing one skip themselves. CI fetches
+     * all of them (bin/fetch-companions.sh) except on a run with no secrets.
      */
     $companions = [
         'mcp-adapter/mcp-adapter.php',
         'advanced-custom-fields-pro/acf.php',
         'uamswp-find-a-doc/uamswp-find-a-doc.php',
         'uamswp-people-showcase/uamspeople.php',
-        'uamswp-minervakb/minervakb.php',
+        'uamswp-minervakb/uamswp-minervakb.php',
     ];
 
     foreach ($companions as $companion) {
@@ -115,6 +114,14 @@ tests_add_filter('muplugins_loaded', static function () {
     }
 
     require dirname(__DIR__, 2).'/uamswp-mcp.php';
+});
+
+/*
+ * MinervaKB leaves its FAQ post type off until a setting turns it on. The sites these tests stand
+ * for have it, so it is on while no settings are stored.
+ */
+tests_add_filter('default_option_uamswp-minerva-kb-options', static function () {
+    return '{"disable_faq":false}';
 });
 
 /*
@@ -155,6 +162,23 @@ if (! class_exists('\\WP\\MCP\\Core\\McpAdapter')) {
         : "the MCP Adapter plugin: no {$adapter}";
 }
 
+/*
+ * A companion that is installed but did not register what it provides would leave its tests
+ * skipping, and the run green.
+ */
+$registers = [
+    'advanced-custom-fields-pro/acf.php' => static fn () => function_exists('acf_save_post'),
+    'uamswp-find-a-doc/uamswp-find-a-doc.php' => static fn () => post_type_exists('provider'),
+    'uamswp-people-showcase/uamspeople.php' => static fn () => post_type_exists('uamspeople'),
+    'uamswp-minervakb/uamswp-minervakb.php' => static fn () => post_type_exists('kb'),
+];
+
+foreach ($registers as $plugin => $registered) {
+    if (file_exists(WP_PLUGIN_DIR.'/'.$plugin) && ! $registered()) {
+        $missing[] = "{$plugin} is installed but did not register what it provides";
+    }
+}
+
 if ($missing !== []) {
     fwrite(
         STDERR,
@@ -173,6 +197,18 @@ if ($missing !== []) {
  */
 if (function_exists('acf_get_instance')) {
     acf_get_instance('ACF_Local_Meta');
+}
+
+/*
+ * Neither plugin activation nor wp-admin runs here, and both companions grant their capabilities
+ * there. Without them an administrator may not assign a Find-a-Doc term (ACF PRO 6.8.13 then drops
+ * the value from a save) or edit a knowledge base article.
+ */
+if (function_exists('add_theme_caps')) {
+    add_theme_caps();
+}
+if (class_exists('MKB_Users')) {
+    MKB_Users::create_users_and_caps();
 }
 
 // Plugin activation does not run in the test install; create the audit table it would create.

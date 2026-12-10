@@ -107,10 +107,20 @@ jobs:
           test -n "$version"
           mkdir -p "$WP_TESTS_ABSPATH"
           curl -sSfL "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz --strip-components=1 -C "$WP_TESTS_ABSPATH"
-      # The plugin needs the MCP Adapter (public). ACF PRO, Find-a-Doc, and the theme are licensed or private,
-      # so the tests that need them skip here; run bin/run-tests.sh locally for those.
+      # The plugin needs the MCP Adapter (public).
       - run: curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip && unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
-      - run: composer test:integration
+      # ACF PRO and the companion plugins (#129), without the theme: its Genesis parent has no source
+      # CI can read. A fork's pull request and Dependabot get no secrets, so those runs skip the fetch.
+      - name: Fetch ACF PRO and the companion plugins
+        env:
+          ACF_PRO_KEY: ${{ secrets.ACF_PRO_KEY }}
+          COMPANION_READ_TOKEN: ${{ secrets.COMPANION_READ_TOKEN }}
+          COMPANIONS_OPTIONAL: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) || github.actor == 'dependabot[bot]' }}
+        run: bin/fetch-companions.sh "$WP_TESTS_ABSPATH/wp-content/plugins"
+      # The log of this public repository must not show a fetched plugin's source. `shell: bash` sets
+      # pipefail, so the step still fails when the tests do.
+      - run: composer test:integration 2>&1 | bin/hide-fetched-source.sh
+        shell: bash
 
   # The one check a ruleset requires from this workflow. Keep `needs:` naming the call and every
   # plain job above; the chain's `aggregate-needs` job checks it.
