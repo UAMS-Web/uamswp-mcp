@@ -1,0 +1,163 @@
+{
+    "describe-site": {
+        "label": "Describe site",
+        "description": "Identity of this UAMS site (theme template, campus, subsite), active integrations, page templates, registered UAMS blocks, and what the current user may do. Call this first.",
+        "readonly": true,
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::describe_site"
+    },
+    "list-content-types": {
+        "label": "List content types",
+        "description": "Post types the current user can write through this server, with their capability families and the abilities that apply.",
+        "readonly": true,
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::list_content_types"
+    },
+    "get-schema": {
+        "label": "Get schema",
+        "description": "Field schema for a post type, taxonomy, or UAMS block, generated from the live ACF field groups: names, types, required flags, choices, taxonomies, and conditional logic. Derived fields are listed separately and cannot be written.",
+        "readonly": true,
+        "input": {
+            "post_type": {
+                "type": "string",
+                "description": "e.g. provider, location, page"
+            },
+            "taxonomy": {
+                "type": "string",
+                "description": "e.g. building, clinical_title"
+            },
+            "block": {
+                "type": "string",
+                "description": "ACF block short name, e.g. cta, action-bar"
+            }
+        },
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::get_schema"
+    },
+    "list-terms": {
+        "label": "List terms",
+        "description": "Terms in a taxonomy, including taxonomies hidden from the core REST API. Use to find valid values for taxonomy fields.",
+        "readonly": true,
+        "input": {
+            "taxonomy": {
+                "type": "string"
+            },
+            "search": {
+                "type": "string"
+            },
+            "limit": {
+                "type": "integer",
+                "default": 200,
+                "maximum": 1000
+            }
+        },
+        "required": [
+            "taxonomy"
+        ],
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::list_terms"
+    },
+    "search-content": {
+        "label": "Search content",
+        "description": "Find posts of a type by title, slug, or text. Returns IDs, titles, status, URLs. Use before creating to avoid duplicates.",
+        "readonly": true,
+        "input": {
+            "post_type": {
+                "type": "string",
+                "default": "page"
+            },
+            "query": {
+                "type": "string"
+            },
+            "status": {
+                "type": "string",
+                "enum": [
+                    "any",
+                    "publish",
+                    "draft"
+                ],
+                "default": "any"
+            },
+            "parent": {
+                "type": "integer"
+            },
+            "limit": {
+                "type": "integer",
+                "default": 20,
+                "maximum": 100
+            }
+        },
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::search_content"
+    },
+    "get-content": {
+        "label": "Get content",
+        "description": "Canonical record for a post: core fields, template, header options, ACF values by field name with resolved references, taxonomy terms, and a block outline. Long text is truncated unless full is true.",
+        "readonly": true,
+        "input": {
+            "post_id": {
+                "type": "integer"
+            },
+            "full": {
+                "type": "boolean",
+                "default": false
+            }
+        },
+        "required": [
+            "post_id"
+        ],
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::get_content"
+    },
+    "resolve-reference": {
+        "label": "Resolve reference",
+        "description": "Turn a name, title, or slug into an ID for a post type or taxonomy. Returns candidates when ambiguous instead of guessing.",
+        "readonly": true,
+        "input": {
+            "post_type": {
+                "type": "string"
+            },
+            "taxonomy": {
+                "type": "string"
+            },
+            "reference": {
+                "type": "string"
+            }
+        },
+        "required": [
+            "reference"
+        ],
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::resolve_reference"
+    },
+    "list-modules-pages": {
+        "label": "List modules-template pages",
+        "description": "Pages still on the legacy templates/modules.php builder. These cannot be edited through MCP and are a cleanup backlog.",
+        "readonly": true,
+        "permission": "__closure__",
+        "execute": "__callable__:UAMSWP\\MCP\\Abilities\\Discovery::list_modules_pages"
+    },
+    "get-change": {
+        "label": "Get change",
+        "description": "The status of a change made through these tools, by its change number: held (waiting for an administrator in Tools > AI Changes), applied, rejected, failed, or undone, with when it was submitted, reviewed and undone. Call it before telling someone a change is still waiting. You can read changes you submitted; administrators can read any.",
+        "readonly": true,
+        "input": {
+            "change_id": {
+                "type": "integer",
+                "minimum": 1
+            }
+        },
+        "required": [
+            "change_id"
+        ],
+        "permission": "__closure__",
+        "execute": "__closure__"
+    },
+    "list-audit": {
+        "label": "List audit log",
+        "description": "Recent MCP activity on this site (administrators only).",
+        "readonly": true,
+        "input": {
+            "limit": {
+                "type": "integer",
+                "default": 50,
+                "maximum": 500
+            }
+        },
+        "permission": "__closure__",
+        "execute": "__closure__"
+    }
+}
