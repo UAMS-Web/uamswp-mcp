@@ -1,6 +1,6 @@
 # WP-CLI
 
-The plugin adds `wp uamswp-mcp`. On a multisite network, add `--url=<site address>`. Written against v0.5.6.
+The plugin adds `wp uamswp-mcp`. On a multisite network, add `--url=<site address>`.
 
 | Command | What it does |
 | --- | --- |

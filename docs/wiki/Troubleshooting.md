@@ -1,7 +1,5 @@
 # Troubleshooting
 
-Written against v0.5.6.
-
 - [The plugin says it is inactive](#the-plugin-says-it-is-inactive)
 - [The connection is refused without a reason](#the-connection-is-refused-without-a-reason)
 - [Only administrators can use these tools](#only-administrators-can-use-these-tools)

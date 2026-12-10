@@ -89,9 +89,11 @@ name: CI chain
 # `mutate-advisory: true` runs the `mutate` job, every shard of it, and keeps its result out of the `result` job and
 # out of the caller's call job (UAMS-Web/uams-ci-workflows#87): `mutate` carries `continue-on-error` under it, so a
 # failing shard still reports its own check as failed, with its annotation, while `needs.mutate.result` reads
-# `success` for `result` and for the call job, which a caller's aggregate job and ruleset then see as green. `result`
-# prints its warning only for a result `continue-on-error` does not turn into `success`, a `skipped` or `cancelled`
-# shard. The `mutate-plan`
+# `success` for `result` and for the call job, which a caller's aggregate job and ruleset then see as green. A shard
+# that runs out of time counts as a failing shard: the run step is held to a limit short of the job's
+# `timeout-minutes`, so it fails, and the job with it, rather than being cancelled, which `continue-on-error` does not
+# cover (UAMS-Web/uams-ci-workflows#151). A shard cancelled by hand, or a `mutate-plan` or `mutate-coverage` that fails
+# or is cancelled, still fails `result`. The `mutate-plan`
 # job (in mutate.yml) still gates: it fails on a setup error (a `mutate-shards` value that is not a count, no tracked PHP file under
 # `mutate-paths`, a path the shard list cannot carry), not on a score. `mutate-submodules` names the caller's
 # submodules the `mutate` job checks out, by path, and `mutate-submodules-recursive` adds the ones nested in them. A
@@ -138,6 +140,17 @@ name: CI chain
 # `changed-tests` and `mutate` jobs have no database, so a suite that needs one keeps those as jobs of its own and
 # passes `mutate: false`, since the chain's `mutate` job is on unless told otherwise.
 #
+# `pest-mysql-image` gives the `pest` job a MySQL service (UAMS-Web/uams-claude-skills#1074), shaped the same way: the
+# image named, on 127.0.0.1 port 3306, with the user `root`, no password, and the database `pest-mysql-database`. Empty,
+# the default, starts nothing. The service is Linux only, and the `changed-tests` and `mutate` jobs do not get it, for the
+# reason given above for PostgreSQL. The WordPress mutation job's own MySQL service (`mutate-wordpress-*`) is separate.
+#
+# Those two jobs stay with the caller by decision (UAMS-Web/uams-claude-skills#1042), not by oversight. One caller,
+# UAMS-Web/roll-call, needed a database for them when this was decided. Its `changed-tests` job also needs an
+# install step that writes an env file and a key for the base tree, its mutation run reports on demand where the
+# chain's `mutate` job gates, and it keeps other jobs beside the call whatever the chain does. A second such caller
+# is a reason to look again.
+#
 # The final `result` job `needs:` every job, runs `if: always()`, and fails unless each needed job succeeded.
 # A needed job reports `skipped` only when its input switched it off, and that is the one skip it accepts.
 
@@ -173,7 +186,7 @@ on:
         type: boolean
         default: false
       mutate-full-timeout-minutes:
-        description: The timeout, in minutes, of the mutate job on a scheduled or manually dispatched run, which mutates everything composer mutate covers (UAMS-Web/uams-claude-skills#532). A pull request or a push mutates only changed files and takes mutate-timeout-minutes.
+        description: The timeout, in minutes, of the mutate job on a scheduled or manually dispatched run, which mutates every tracked PHP file under mutate-paths, in as many jobs as mutate-shards names, each held to this timeout (UAMS-Web/uams-claude-skills#532). A pull request or a push mutates only changed files and takes mutate-timeout-minutes.
         type: number
         default: 180
       mutate-parallel:
@@ -184,8 +197,12 @@ on:
         description: The timeout, in minutes, of the mutate job on a pull request or a push, which mutates the whole of every changed PHP file (UAMS-Web/uams-ci-workflows#59). A change to a large file, such as one of about 3,800 mutants, needs more than the default. A value above 360, the longest job GitHub runs, is clamped to 360. A scheduled or manually dispatched run takes mutate-full-timeout-minutes instead.
         type: number
         default: 45
+      mutate-php-ini-values:
+        description: PHP ini settings for the mutation jobs, in the form setup-php's ini-values input takes, such as zend.assertions=1, pcre.jit=0 (UAMS-Web/uams-ci-workflows#123). The Load PCOV step of mutate-coverage and of each mutate shard writes them to php.ini, which every later PHP process in that job reads, so the parallel workers and the mutant processes get them too. Each job prints the value PHP reports for every setting named. The default, empty, sets nothing. It reaches no other job.
+        type: string
+        default: ''
       mutate-shards:
-        description: The number of jobs a scheduled or manually dispatched run splits the full mutation pass across (UAMS-Web/uams-ci-workflows#62). Each job mutates its own share of the PHP files under mutate-paths, balanced by file size, under mutate-full-timeout-minutes. The count is clamped to the number of files and to 100, and a value that is not a whole number of 1 or more fails the run. The default 1 runs one job, as before; a pull request or a push mutates only the changed files in one job whatever this is.
+        description: The number of jobs a scheduled or manually dispatched run splits the full mutation pass across (UAMS-Web/uams-ci-workflows#62). Each job mutates its own share of the PHP files under mutate-paths, balanced by file size, under mutate-full-timeout-minutes. The count is clamped to the number of files and to 100, and a plan clamped to one job still mutates only the files under mutate-paths; a value that is not a whole number of 1 or more fails the run. The default 1 runs one job that mutates every PHP file under mutate-paths, not everything composer mutate covers (UAMS-Web/uams-ci-workflows#134); a pull request or a push mutates only the changed files in one job whatever this is.
         type: number
         default: 1
       mutate-ignore-paths:
@@ -193,7 +210,7 @@ on:
         type: string
         default: ''
       mutate-paths:
-        description: Space-separated paths the mutate job selects changed PHP files from, the paths `composer mutate` passes to --path.
+        description: Space-separated paths the mutate job selects PHP files from, the paths `composer mutate` passes to --path. A pull request or a push mutates the changed files under them; a scheduled or manually dispatched run mutates every tracked PHP file under them, split across mutate-shards jobs (UAMS-Web/uams-ci-workflows#134).
         type: string
         default: src
       mutate-advisory:
@@ -289,7 +306,7 @@ on:
         type: string
         default: composer test
       pest-postgres-image:
-        description: A postgres image, such as postgres:17, that the pest job starts as a database service on 127.0.0.1 port 5432 (UAMS-Web/uams-claude-skills#1007). The default, empty, starts no service. The service is Linux only, so a pest job that also asks for a Windows or macOS leg fails there. Only the pest job gets it; the changed-tests and mutate jobs have no database.
+        description: A postgres image, such as postgres:17, that the pest job starts as a database service on 127.0.0.1 port 5432 (UAMS-Web/uams-claude-skills#1007). The default, empty, starts no service. The service is Linux only, so a pest job that also asks for a Windows or macOS leg fails there. Only the pest job gets it; the changed-tests and mutate jobs have no database, and a suite that needs one for them keeps those jobs in the caller (decided on UAMS-Web/uams-claude-skills#1042; the header comment says why).
         type: string
         default: ''
       pest-postgres-user:
@@ -300,6 +317,14 @@ on:
         description: The database pest-postgres-image creates.
         type: string
         default: postgres
+      pest-mysql-image:
+        description: A mysql image, such as mysql:8.4, that the pest job starts as a database service on 127.0.0.1 port 3306 (UAMS-Web/uams-claude-skills#1074). The user is root with no password, and the database is pest-mysql-database. The default, empty, starts no service. The service is Linux only, so a pest job that also asks for a Windows or macOS leg fails there. Only the pest job gets it; the changed-tests and mutate jobs have no database, and a suite that needs one for them keeps those jobs in the caller (decided on UAMS-Web/uams-claude-skills#1042 for PostgreSQL, and the same here). The WordPress mutation job's MySQL service is its own (mutate-wordpress-image).
+        type: string
+        default: ''
+      pest-mysql-database:
+        description: The database pest-mysql-image creates, which the root user owns.
+        type: string
+        default: testing
       global-test-symbols:
         description: Run the Global test symbols step of the pest job (UAMS-Web/uams-claude-skills#612). It runs check-global-test-symbols.php from the pest-testing skill, which guards `pest --parallel`. Pass false in a repository that does not receive that skill.
         type: boolean
@@ -349,13 +374,13 @@ on:
         type: string
         default: ''
       changed-tests:
-        description: Run the changed-tests job, which runs a pull request's changed test files against the base branch's source and reports each file (UAMS-Web/uams-claude-skills#876, decided on #865). It reports and never gates, so only a comparison that could not run fails it. Needs the `pest-testing` skill's changed-tests-against-base.mjs.
+        description: Run the changed-tests job, which runs a pull request's changed test files against the base branch's source and reports each file (UAMS-Web/uams-claude-skills#876, decided on #865). It reports and never gates, so only a comparison that could not run fails it. On by default (UAMS-Web/uams-claude-skills#1090); pass `false` to turn it off, as a suite whose unit tests need a database or host application must. Needs the `pest-testing` skill's changed-tests-against-base.mjs.
         type: boolean
-        default: false
+        default: true
       changed-tests-paths:
-        description: The test directories the changed-tests job compares, space-separated and relative to the repository root, with no spaces inside a path. Each becomes a `--tests` argument of the script. Name only directories whose tests run without a host application, such as `tests/Unit tests/Integration`.
+        description: The test directories the changed-tests job compares, space-separated and relative to the repository root, with no spaces inside a path. Each becomes a `--tests` argument of the script. Name only directories whose tests run without a host application, such as `tests/Unit tests/Integration`. A directory the repository does not have selects no file, so the job reports nothing to compare and succeeds.
         type: string
-        default: tests
+        default: tests/Unit
     secrets:
       mutate-submodules-token:
         description: A token the mutate job fetches the submodules mutate-submodules names with, in place of the job's own, for a submodule in a private repository (UAMS-Web/uams-ci-workflows#68). It needs read access to every submodule named. Without it the fetch uses the job's own token, which reads only the calling repository. Pass it by name; secrets inherit cannot supply it, since a repository or organization secret's name cannot hold a hyphen.
@@ -433,6 +458,19 @@ jobs:
 
       # Fails, naming the file, when a copy of a shared workflow differs from its template. A repository with no copy passes.
       - run: node .claude/skills/synced-files/scripts/check-workflow-copies.mjs
+
+      # Fails, naming each patch file, when a locked uams-web/patches-* package declares a patch that
+      # patches.lock.json does not record (UAMS-Web/uams-claude-skills#1064). A repository that locks no
+      # such package passes, and so does one that does not carry the script.
+      - name: Registered patches
+        shell: bash
+        run: |
+          script=.claude/skills/upstream-patch-lifecycle/scripts/check-registered-patches.mjs
+          if [ -f "$script" ]; then
+            node "$script"
+          else
+            echo "::notice::$script is not in this repository, so registered patches were not checked."
+          fi
 
   no-emoji:
     name: No emoji in durable records (${{ matrix.os }})
@@ -624,6 +662,7 @@ jobs:
       mutate-ignore-paths: ${{ inputs.mutate-ignore-paths }}
       mutate-parallel: ${{ inputs.mutate-parallel }}
       mutate-paths: ${{ inputs.mutate-paths }}
+      mutate-php-ini-values: ${{ inputs.mutate-php-ini-values }}
       mutate-shards: ${{ inputs.mutate-shards }}
       mutate-shared-coverage: ${{ inputs.mutate-shared-coverage }}
       mutate-submodules: ${{ inputs.mutate-submodules }}
@@ -667,6 +706,21 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+      # Same shape as postgres above. The root account has no password (MYSQL_ALLOW_EMPTY_PASSWORD), the service lives
+      # only for the job, and the TCP ping waits for the server the suite connects to, not the entrypoint's first-start
+      # server, which listens on its socket only.
+      mysql:
+        image: ${{ matrix.os == 'ubuntu-latest' && inputs.pest-mysql-image || '' }}
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: ${{ inputs.pest-mysql-database }}
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -u root"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       # A leg with no service would otherwise fail on a connection error that names no cause.
       - name: PostgreSQL needs a Linux leg
@@ -674,6 +728,12 @@ jobs:
         shell: bash
         run: |
           echo "::error::pest-postgres-image starts a service on Linux only; keep the pest job off Windows and macOS (linux-only, all-platform-jobs, windows-jobs)"
+          exit 1
+      - name: MySQL needs a Linux leg
+        if: inputs.pest-mysql-image != '' && matrix.os != 'ubuntu-latest'
+        shell: bash
+        run: |
+          echo "::error::pest-mysql-image starts a service on Linux only; keep the pest job off Windows and macOS (linux-only, all-platform-jobs, windows-jobs)"
           exit 1
       - uses: actions/checkout@v7
       - name: Read the PHP pin

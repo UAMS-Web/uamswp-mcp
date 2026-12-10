@@ -1,6 +1,6 @@
 # Tools
 
-Each tool is a WordPress ability named `uamswp/<name>`; MCP clients see it as `uamswp-<name>`. Which ones a site offers depends on its plugins and [Settings](Settings.md). Every tool also checks that the account may do what is asked. Written against v0.5.6.
+Each tool is a WordPress ability named `uamswp/<name>`; MCP clients see it as `uamswp-<name>`. Which ones a site offers depends on its plugins and [Settings](Settings.md). Every tool also checks that the account may do what is asked.
 
 ## Discovery (read only)
 

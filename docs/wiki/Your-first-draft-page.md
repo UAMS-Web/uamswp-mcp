@@ -1,6 +1,6 @@
 # Your first draft page
 
-At the end of this walkthrough the client has created a draft page, and nothing on the site is published. Written against v0.5.6.
+At the end of this walkthrough the client has created a draft page, and nothing on the site is published.
 
 The account used here needs permission to edit pages, as an Editor has. Before starting, the plugin has to be installed and active: see [Installation (README)](https://github.com/UAMS-Web/uamswp-mcp#install).
 

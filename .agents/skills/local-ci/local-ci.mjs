@@ -149,11 +149,9 @@
 //              check-mutation-instrument.php runs. instrumentStopsRun
 //              decides what a failed check does: a check that is missing,
 //              crashed or never started, a form that cannot launch without
-//              a guard, an exit 1 where patches are recorded, and an exit 2
-//              or NOT MEASURED on a bare selection fail the job without
-//              starting the run; an exit 2 or NOT MEASURED on a named
-//              selection, and (temporarily, #857) an exit 1 from the probe
-//              child alone where no patch is recorded, run behind a warning.
+//              a guard, an exit 1, and an exit 2 or NOT MEASURED on a bare
+//              selection fail the job without starting the run; an exit 2
+//              or NOT MEASURED on a named selection runs behind a warning.
 //              Not combinable with `each`.
 //     parallel `{"serialGroup": "serial", "memoryLimit": "4G", "processes": 4}`: runs the job as
 //              two parts, for a Pest suite with tests that cannot run in
@@ -246,7 +244,7 @@ import { createHash } from 'node:crypto'
 import { accessSync, constants, cpSync, existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync, unlinkSync } from 'node:fs'
 import { constants as osConstants, homedir, tmpdir } from 'node:os'
 import { basename, delimiter, dirname, extname, join, posix, relative, resolve } from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 
 const isWindows = process.platform === 'win32'
 const CONFIG_FILE = 'local-ci.json'
@@ -909,17 +907,14 @@ export function lockRecordsPatches(lockText) {
 export const LAUNCH_FABRICATES = 'check-mutation-instrument: FABRICATION LIKELY.'
 
 // Whether a failed instrument check stops the run (decided on UAMS-Web/uams-claude-skills#851).
-// Every failure stops it except two, and each goes ahead behind a warning naming the check's verdict:
-// - A check that could not measure (exit 2, or NOT MEASURED) on a NAMED selection, where the job's
-//   test files reached the probe as --arg. Only a bare selection that cannot be probed is refused.
-// - TEMPORARY: an exit 1 whose only cause is the identical-copy probe child dying, in a repository
-//   whose patches.lock.json records no patch, where `composer patches-repatch` has nothing to
-//   restore. A form that cannot launch without a launch guard still stops the run. This exception is
-//   removed by UAMS-Web/uams-claude-skills#857 (blocked by UAMS-Web/UAMSWP-Pusher#442).
+// Every failure stops it except one, which goes ahead behind a warning naming the check's verdict: a
+// check that could not measure (exit 2, or NOT MEASURED) on a NAMED selection, where the job's test
+// files reached the probe as --arg. Only a bare selection that cannot be probed is refused. An exit 1
+// stops the run whatever patches.lock.json records.
 // A form that cannot launch without a launch guard stops the run whatever the exit status. A missing
 // check, one that could not be started, and one that exited with a status that is not one of its own (a PHP
 // fatal, a signal) always stop the run.
-export function instrumentStopsRun(instrument, patchesRegistered) {
+export function instrumentStopsRun(instrument) {
     if (instrument.ok) {
         return false
     }
@@ -929,7 +924,7 @@ export function instrumentStopsRun(instrument, patchesRegistered) {
     if (instrument.cause === 'unmeasured') {
         return !instrument.named
     }
-    return instrument.cause !== 'fabricates' || patchesRegistered
+    return true
 }
 
 // A path that names tests: a `*Test.php` file, or anything under a `tests/` directory. Another
@@ -2488,13 +2483,9 @@ function makeExecutor({ repoRoot, config, php, jobPhps = new Map(), trackedFiles
             console.log(`  $ ${instrument.command}`)
             process.stdout.write(instrument.output === '' || instrument.output.endsWith('\n') ? instrument.output : `${instrument.output}\n`)
             const patchesRegistered = lockRecordsPatches(lockText)
-            if (!instrument.ok && !instrumentStopsRun(instrument, patchesRegistered)) {
+            if (!instrument.ok && !instrumentStopsRun(instrument)) {
                 console.log(yellow(`  The mutation instrument check failed (${instrument.problem}).`))
-                if (instrument.cause === 'unmeasured') {
-                    console.log(yellow('  The probe was given the job\'s named test files, so the selection is not bare, and the run goes ahead.'))
-                } else {
-                    console.log(yellow('  Its only cause is the identical-copy probe child, and patches.lock.json records no patch here, so there is nothing to repatch and the run goes ahead (a temporary exception).'))
-                }
+                console.log(yellow('  The probe was given the job\'s named test files, so the selection is not bare, and the run goes ahead.'))
                 console.log(yellow('  Before citing the score, confirm it independently: name the test file in the run, and check that a hand-applied mutant fails a named test.'))
                 console.log(yellow(`  Re-run the check: ${instrument.command}`))
             } else if (!instrument.ok) {
@@ -2505,7 +2496,11 @@ function makeExecutor({ repoRoot, config, php, jobPhps = new Map(), trackedFiles
                     console.log(red('  The check did not run to a verdict. Read its output above, fix what stopped it, and run it again.'))
                     console.log(red(`  Re-run the check: ${instrument.command}`))
                 } else if (instrument.cause === 'fabricates' && !patchesRegistered) {
-                    console.log(red('  A probed form cannot launch a mutant child and the plugin has no launch guard. patches.lock.json records no patch here, so start the run through a form that launches, or add the launch patch.'))
+                    if (instrument.output.includes(LAUNCH_FABRICATES)) {
+                        console.log(red('  A probed form cannot launch a mutant child and the plugin has no launch guard. patches.lock.json records no patch here, so start the run through a form that launches, or add the launch patch.'))
+                    } else {
+                        console.log(red('  A mutant child dies before any test, and patches.lock.json records no patch here, so there is nothing to repatch. Read the check\'s output above for the cause, name the job\'s test files in its run, and confirm with the check.'))
+                    }
                     console.log(red(`  Then re-run the check: ${instrument.command}`))
                 } else if (instrument.cause === 'fabricates') {
                     console.log(red(`  Restore the patches the lock records with: ${MUTATION_REPATCH}`))
@@ -2910,10 +2905,20 @@ function main(argv) {
     return exitStatus(results)
 }
 
-// Run only when invoked directly, never on import. process.argv[1] is absent
-// under `node -e` and a REPL, where pathToFileURL(undefined) would throw.
-const entryPoint = process.argv[1] ? pathToFileURL(process.argv[1]).href : null
-if (import.meta.url === entryPoint) {
+// import.meta.url is the real path, so argv[1] is resolved through any symlink before the
+// comparison; otherwise a run through a symlinked directory (macOS /tmp, a subst drive)
+// would skip the entry block and exit 0 having done nothing.
+function invokedDirectly() {
+    if (!process.argv[1]) return false
+    try {
+        return realpathSync(resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    } catch {
+        return false
+    }
+}
+
+// Run only when invoked directly, never on import.
+if (invokedDirectly()) {
     try {
         process.exitCode = main(process.argv.slice(2))
     } catch (error) {
