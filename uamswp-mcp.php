@@ -7,7 +7,7 @@ use UAMSWP\MCP\Plugin;
  * Plugin Name:       UAMSWP MCP
  * Plugin URI:        https://github.com/UAMS-Web/uamswp-mcp
  * Description:       Registers UAMS content operations as WordPress Abilities and exposes a curated MCP server for pages, posts, Find-a-Doc clinical content, MinervaKB articles, and People Showcase entries.
- * Version:           0.5.6
+ * Version:           0.6.0
  * Requires at least: 6.9
  * Requires PHP:      8.2
  * Requires Plugins:  mcp-adapter
