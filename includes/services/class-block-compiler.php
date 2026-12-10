@@ -53,6 +53,8 @@ final class Block_Compiler
             $b = $this->compile_section($section, "sections[{$i}]", $allowed);
             if ($b !== null) {
                 $blocks = array_merge($blocks, $b);
+                // array_merge() renumbers the keys, so the start index of the filler does not matter.
+                // @pest-mutate-ignore: DecrementInteger, IncrementInteger
                 $from = array_merge($from, array_fill(0, count($b), $i));
             }
         }
@@ -63,6 +65,8 @@ final class Block_Compiler
             // (one read a missing group as an array) breaks the whole page, and the save itself
             // would fail midway when a search plugin renders the post on save.
             foreach ($blocks as $n => $block) {
+                // Every block built here carries its name as a string, so neither the cast nor the default is ever reached.
+                // @pest-mutate-ignore: RemoveStringCast, EmptyStringToNotEmpty
                 if (! str_starts_with((string) ($block['blockName'] ?? ''), 'acf/')) {
                     continue;
                 }
@@ -121,6 +125,8 @@ final class Block_Compiler
             // A new post: emulate the object the theme's filter inspects. WordPress skips meta lookups
             // for ID 0, so a stand-in ID no real post can have is used when a template must be answered;
             // 'filter' => 'raw' keeps get_post() from re-reading the stand-in from the database.
+            // The Unit stand-in for WP_Post takes an array or an object alike, so the cast cannot be observed there.
+            // @pest-mutate-ignore: RemoveObjectCast
             $post = new \WP_Post(
                 (object) [
                     'ID' => $has_template ? PHP_INT_MAX : 0,
@@ -393,7 +399,7 @@ final class Block_Compiler
             }
 
             $subs = [];
-            foreach ((array) $def['sub_fields'] as $sub) {
+            foreach (Value::each($def['sub_fields']) as $sub) {
                 $sub = Value::expect_array($sub);
                 $subs[Value::key($sub['name'])] = $sub;
             }
@@ -449,7 +455,7 @@ final class Block_Compiler
         }
 
         if ($min && $max) {
-            $need = $min === $max ? (string) $min : "{$min} to {$max}";
+            $need = $min === $max ? $min : "{$min} to {$max}";
         } else {
             $need = $min ? "at least {$min}" : "at most {$max}";
         }
@@ -489,7 +495,7 @@ final class Block_Compiler
                 // Matches the editor (ACF 6.8.10): rows first, then the row count as an integer.
                 $rows = is_array($value) ? array_values($value) : [];
                 foreach ($rows as $i => $row) {
-                    foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                    foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
                         $sub = Value::expect_array($sub);
                         $name = Value::key($sub['name']);
                         if (array_key_exists($name, (array) $row)) {
@@ -506,7 +512,7 @@ final class Block_Compiler
             case 'group':
                 $data[$prefix] = '';
                 $data['_'.$prefix] = $field['key'];
-                foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
                     $sub = Value::expect_array($sub);
                     $name = Value::key($sub['name']);
                     if (is_array($value) && array_key_exists($name, $value)) {
@@ -534,6 +540,8 @@ final class Block_Compiler
                     $ids[] = (string) $r;
                 }
 
+                // A single field loops over one value, so the list always holds its id and the default is never read.
+                // @pest-mutate-ignore: EmptyStringToNotEmpty
                 $value = $multi ? $ids : ($ids[0] ?? '');
                 break;
 
@@ -556,6 +564,8 @@ final class Block_Compiler
                     $ids[] = (string) $r;
                 }
 
+                // A single field loops over one value, so the list always holds its id and the default is never read.
+                // @pest-mutate-ignore: EmptyStringToNotEmpty
                 $value = $multi ? $ids : ($ids[0] ?? '');
                 break;
 
@@ -613,7 +623,7 @@ final class Block_Compiler
             case 'select':
             case 'radio':
             case 'button_group':
-                $choices = array_map(strval(...), array_keys((array) ($field['choices'] ?? [])));
+                $choices = array_map(strval(...), array_keys(Value::lookup($field['choices'] ?? null)));
                 $vals = ($field['type'] === 'select' && ! empty($field['multiple'])) ? (array) $value : [$value];
                 foreach ($vals as $v) {
                     if ($choices && ! in_array(Value::str($v), $choices, true)) {
@@ -652,7 +662,7 @@ final class Block_Compiler
     private function prose_blocks(string $markdown, $allowed, string $path): array
     {
         $blocks = [];
-        $lines = preg_split('/\r\n|\r|\n/', trim($markdown)) ?: [];
+        $lines = preg_split('/\r\n|\r|\n/', $markdown) ?: [];
         /** @var list<string> $para */
         $para = [];
         /** @var array{ordered: bool, items: list<string>}|null $list */
@@ -676,8 +686,12 @@ final class Block_Compiler
                     $items[] = self::block('core/list-item', [], '<li>'.self::inline($item).'</li>');
                 }
 
+                // The empty content is replaced two lines down, so its value and the filler's start index are not observable.
+                // @pest-mutate-ignore: EmptyStringToNotEmpty
                 $b = self::block('core/list', $list['ordered'] ? ['ordered' => true] : [], '');
                 $b['innerBlocks'] = $items;
+                // array_merge() renumbers the keys, so the start index of the filler does not matter.
+                // @pest-mutate-ignore: DecrementInteger, IncrementInteger
                 $b['innerContent'] = array_merge(["<{$tag}>"], array_fill(0, count($items), null), ["</{$tag}>"]);
                 $b['innerHTML'] = "<{$tag}></{$tag}>";
                 $blocks[] = $b;
@@ -688,6 +702,8 @@ final class Block_Compiler
         $flush_quote = function () use (&$quote, &$blocks, $allowed, $path): void {
             if ($quote && $this->block_allowed('core/quote', $allowed, $path)) {
                 $p = self::block('core/paragraph', [], '<p>'.self::inline(implode(' ', $quote)).'</p>');
+                // The empty content is replaced two lines down, so its value is not observable.
+                // @pest-mutate-ignore: EmptyStringToNotEmpty
                 $b = self::block('core/quote', [], '');
                 $b['innerBlocks'] = [$p];
                 $b['innerContent'] = ['<blockquote class="wp-block-quote">', null, '</blockquote>'];
@@ -723,11 +739,15 @@ final class Block_Compiler
             if (preg_match('/^([-*+]|\d+[.)])\s+(.+)$/', $trim, $m)) {
                 $flush_para();
                 $flush_quote();
+                // Both forms start with the same character, so the whole match reads like group one; and the flag is only compared and tested for truth, so an int does the work of a bool.
+                // @pest-mutate-ignore: RemoveBooleanCast, DecrementInteger
                 $ordered = (bool) preg_match('/^\d/', $m[1]);
                 if (! $list || $list['ordered'] !== $ordered) {
                     $flush_list();
                     $list = [
                         'ordered' => $ordered,
+                        // The append below creates the list when the key is missing.
+                        // @pest-mutate-ignore: RemoveArrayItem
                         'items' => [],
                     ];
                 }

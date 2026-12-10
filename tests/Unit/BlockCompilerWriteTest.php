@@ -1004,3 +1004,66 @@ it('refuses inline Markdown the regular expressions cannot convert', function ()
 
     expect($thrown)->toBe('Inline Markdown could not be converted: Backtrack limit exhausted');
 });
+
+/* -- gaps a Linux mutation run found ---------------------------------------------------------------- */
+
+it('takes a single value for the nested sections or the fields of a block as a list of one', function (): void {
+    $nested = bc([['type' => 'section', 'sections' => 'junk']], ['defs' => ['uams-section' => bsection_defs()]]);
+    $fields = bc([['type' => 'cta', 'fields' => 'junk']], ['defs' => ['cta' => bdefs(bf('f'))]]);
+
+    expect(array_column($nested['errors'], 'field'))->toBe(['sections[0].sections[0]'])
+        ->and(array_column($fields['errors'], 'field'))->toBe(['sections[0].fields.0']);
+});
+
+it('reports a block with no field group once, without converting the fields sent to it', function (): void {
+    $r = bc([['type' => 'cta', 'fields' => ['a' => 'x', 'b' => 'y']]], ['defs' => []]);
+
+    expect($r['errors'])->toBe([['field' => 'sections[0]', 'message' => 'No ACF field group is attached to acf/cta.']]);
+});
+
+it('names a repeater row by its position, whatever key it was sent under', function (): void {
+    $subs = [bf('a', 'text', ['required' => 1])];
+
+    $r = bcfield(bf('f', 'repeater', ['sub_fields' => $subs]), [7 => [], 9 => []]);
+
+    expect(array_column($r['errors'], 'field'))->toBe(['sections[0].fields.f[0].a', 'sections[0].fields.f[1].a']);
+});
+
+it('keeps what a template echoes out of the output', function (): void {
+    $this->expectOutputString('');
+
+    bc([['type' => 'cta', 'fields' => []]], ['defs' => ['cta' => bdefs(bf('f'))], 'render' => static function (): void {
+        echo 'leaked';
+    }]);
+});
+
+it('reads a single post type of a post field as a list of one', function (): void {
+    $r = bcfield(bf('f', 'post_object', ['post_type' => 'provider']), 'Dr', ['resolver' => ['post' => static fn (array $types, mixed $ref): int => 5]]);
+
+    expect($r['resolved'])->toBe([['post', ['provider'], 'Dr']]);
+});
+
+it('refuses a list for a radio, or for a select that allows one value', function (): void {
+    // Reading a list as text raises a warning, which this test expects and swallows.
+    set_error_handler(static fn (int $no, string $str): bool => $no === E_USER_WARNING);
+
+    try {
+        $radio = bcfield(bf('f', 'radio', ['multiple' => 1, 'choices' => ['a' => 'A']]), ['a']);
+        $select = bcfield(bf('f', 'select', ['choices' => ['a' => 'A']]), ['a']);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect(array_column($radio['errors'], 'field'))->toBe(['sections[0].fields.f'])
+        ->and(array_column($select['errors'], 'field'))->toBe(['sections[0].fields.f']);
+});
+
+it('ends a paragraph at a list item and a list at a blank line, each in its own block', function (): void {
+    $para = bcprose("text\n- a\nmore");
+    $lists = bcprose("- a\n\n- b");
+    $quote = bcprose("text\n> q\nmore");
+
+    expect(array_column($para, 'blockName'))->toBe(['core/paragraph', 'core/list', 'core/paragraph'])
+        ->and(array_column($lists, 'blockName'))->toBe(['core/list', 'core/list'])
+        ->and(array_column($quote, 'blockName'))->toBe(['core/paragraph', 'core/quote', 'core/paragraph']);
+});
