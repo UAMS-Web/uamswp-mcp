@@ -35,11 +35,13 @@ it('detects People Showcase from its post type', function (): void {
 });
 
 it('detects MinervaKB from its options class', function (): void {
-    expect(class_exists('MKB_Options'))->toBeFalse()
-        ->and((new Plugin)->integration('kb'))->toBeFalse();
+    // A stand-in lasts for the process, and other tests load it too: the absent half only runs
+    // when this test is the first to need the class.
+    if (! class_exists('MKB_Options')) {
+        expect((new Plugin)->integration('kb'))->toBeFalse();
+    }
 
-    // A stand-in lasts for the process; no other Unit test reads MKB_Options.
-    class_alias(stdClass::class, 'MKB_Options');
+    require_once __DIR__.'/../Support/MkbOptionsStandIn.php';
 
     expect((new Plugin)->integration('kb'))->toBeTrue();
 });
