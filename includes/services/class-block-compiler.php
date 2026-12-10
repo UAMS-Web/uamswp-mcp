@@ -434,6 +434,8 @@ final class Block_Compiler
         } finally {
             // A template that throws can leave its own output buffers open; close them all.
             while (ob_get_level() > $level) {
+                // Without this call the loop never ends, so the mutant can only time out and no test can fail it.
+                // @pest-mutate-ignore: RemoveFunctionCall
                 ob_end_clean();
             }
         }
