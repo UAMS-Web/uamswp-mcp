@@ -9,8 +9,8 @@
 #   Integration  `tests/Integration/vendor/bin/pest --configuration=tests/Integration/phpunit.xml
 #                --mutate --path=<file> --no-cache`, Pest 3.8,
 #                against a WordPress test site with the MCP Adapter installed.
-#                ACF PRO, Find-a-Doc, People Showcase, MinervaKB and the theme are not fetched yet
-#                (#129), so the tests that need them skip.
+#                ACF PRO, Find-a-Doc, People Showcase and MinervaKB are fetched by
+#                bin/fetch-companions.sh (#129). The theme is not, so the tests that need it skip.
 #
 # bin/merge-mutation-runs.php merges the two runs by mutant ID: a mutant survives when both runs
 # report it untested or uncovered. The ID hashes the mutated source as each tree's own
@@ -127,6 +127,15 @@ jobs:
           curl -sSfL "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz --strip-components=1 -C "$WP_TESTS_ABSPATH"
           curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip
           unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
+      # ACF PRO and the companion plugins (#129), without the theme: its Genesis parent has no source
+      # CI can read. A fork's pull request and Dependabot get no secrets, so those runs skip the fetch.
+      - name: Fetch ACF PRO and the companion plugins
+        if: env.INTEGRATION == 'true'
+        env:
+          ACF_PRO_KEY: ${{ secrets.ACF_PRO_KEY }}
+          COMPANION_READ_TOKEN: ${{ secrets.COMPANION_READ_TOKEN }}
+          COMPANIONS_OPTIONAL: ${{ (github.event_name == 'pull_request' && github.event.pull_request.head.repo.fork) || github.actor == 'dependabot[bot]' }}
+        run: bin/fetch-companions.sh "$WP_TESTS_ABSPATH/wp-content/plugins"
       - name: Record the platform and tool revisions
         run: |
           {

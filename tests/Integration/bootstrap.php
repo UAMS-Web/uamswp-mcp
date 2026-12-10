@@ -96,16 +96,15 @@ require_once $wpPhpunit.'/includes/functions.php';
 tests_add_filter('muplugins_loaded', static function () {
     /*
      * The plugins this one works with, each loaded only when the test install
-     * has it. The MCP Adapter is public; ACF PRO, Find-a-Doc, People Showcase
-     * and MinervaKB are licensed or private, so CI has none of them and the
-     * tests that need them skip themselves.
+     * has it, and the tests that need a missing one skip themselves. CI fetches
+     * all of them (bin/fetch-companions.sh) except on a run with no secrets.
      */
     $companions = [
         'mcp-adapter/mcp-adapter.php',
         'advanced-custom-fields-pro/acf.php',
         'uamswp-find-a-doc/uamswp-find-a-doc.php',
         'uamswp-people-showcase/uamspeople.php',
-        'uamswp-minervakb/minervakb.php',
+        'uamswp-minervakb/uamswp-minervakb.php',
     ];
 
     foreach ($companions as $companion) {
