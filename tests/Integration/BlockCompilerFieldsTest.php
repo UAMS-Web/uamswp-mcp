@@ -203,14 +203,16 @@ final class BlockCompilerFieldsTest extends IntegrationTestCase {
 	}
 
 	public function test_a_post_reference_error_names_its_candidates(): void {
-		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Clinic north' ) );
-		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Clinic south' ) );
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Clinic north', 'post_date' => '2026-01-01 10:00:00' ) );
+		self::factory()->post->create( array( 'post_type' => 'page', 'post_title' => 'Clinic south', 'post_date' => '2026-01-01 10:00:01' ) );
 		self::factory()->post->create( array( 'post_title' => 'Clinic news' ) ); // A post: not a candidate for a page field.
 
 		$out = self::compile( array( array( 'type' => 'zz-builder', 'fields' => array( 'page' => 'Clinic' ) ) ) );
 
 		$this->assertSame( array( 'sections[0].fields.page' => '"Clinic" matches several posts; use the id.' ), $this->errors( $out ) );
-		$this->assertSame( array( 'Clinic north', 'Clinic south' ), array_column( $out->get_error_data()['errors'][0]['candidates'], 'title' ) );
+		// The search puts the newer page first, so the candidates are compared in no order. The dates
+		// above are one second apart, the case that failed when they were left to the clock.
+		$this->assertEqualsCanonicalizing( array( 'Clinic north', 'Clinic south' ), array_column( $out->get_error_data()['errors'][0]['candidates'], 'title' ) );
 	}
 
 	public function test_a_choice_that_is_not_offered_is_refused(): void {
