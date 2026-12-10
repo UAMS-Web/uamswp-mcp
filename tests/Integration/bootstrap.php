@@ -117,6 +117,14 @@ tests_add_filter('muplugins_loaded', static function () {
 });
 
 /*
+ * MinervaKB leaves its FAQ post type off until a setting turns it on. The sites these tests stand
+ * for have it, so it is on while no settings are stored.
+ */
+tests_add_filter('default_option_uamswp-minerva-kb-options', static function () {
+    return '{"disable_faq":false}';
+});
+
+/*
  * The UAMS 2020 theme (a Genesis child theme) registers the ACF blocks the
  * compiler targets. Use it when both are installed in the test site.
  */
@@ -172,6 +180,18 @@ if ($missing !== []) {
  */
 if (function_exists('acf_get_instance')) {
     acf_get_instance('ACF_Local_Meta');
+}
+
+/*
+ * Neither plugin activation nor wp-admin runs here, and both companions grant their capabilities
+ * there. Without them an administrator may not assign a Find-a-Doc term (ACF PRO 6.8.13 then drops
+ * the value from a save) or edit a knowledge base article.
+ */
+if (function_exists('add_theme_caps')) {
+    add_theme_caps();
+}
+if (class_exists('MKB_Users')) {
+    MKB_Users::create_users_and_caps();
 }
 
 // Plugin activation does not run in the test install; create the audit table it would create.
