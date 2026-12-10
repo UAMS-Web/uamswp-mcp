@@ -101,6 +101,8 @@ final class Acf_Writer
         // Only before a top-level field (parent is a field group). Sub-field reads inside a
         // repeater or group rely on the handlers their parent's read just mapped.
         $guard = static function ($value, $post_id = null, $field = []) use ($intercept) {
+            // Any default that does not start with group_ reads the same, so replacing '' changes nothing.
+            // @pest-mutate-ignore: EmptyStringToNotEmpty
             if (is_array($field) && str_starts_with(Value::str($field['parent'] ?? ''), 'group_')) {
                 $intercept->reset();
             }
@@ -123,7 +125,7 @@ final class Acf_Writer
         $this->warnings = [];
         $post_type = $args['post_type'];
         $post_id = Value::int($args['post_id'] ?? 0);
-        $post_fields = (array) ($args['post'] ?? []);
+        $post_fields = Value::lookup($args['post'] ?? null);
         $values_by_name = (array) ($args['fields'] ?? []);
         $reject = (array) ($args['reject'] ?? []);
         $dry_run = ! empty($args['dry_run']);
@@ -272,6 +274,8 @@ final class Acf_Writer
             }
 
             $sent = $merged[Value::key($def['key'])];
+            // A gallery value is always a list by here: the conversion turns a single image into one.
+            // @pest-mutate-ignore: RemoveArrayCast
             foreach ($def['type'] === 'gallery' ? (array) $sent : [$sent] as $image) {
                 $problem = Acf_Schema::image_size_problem($def, $image);
                 if ($problem) {
@@ -467,7 +471,7 @@ final class Acf_Writer
                     return null;
                 }
 
-                return $this->convert_sub_fields((array) ($field['sub_fields'] ?? []), $value, $errors, $path);
+                return $this->convert_sub_fields(Value::lookup($field['sub_fields'] ?? null), $value, $errors, $path);
 
             case 'repeater':
                 if (! is_array($value)) {
@@ -481,7 +485,7 @@ final class Acf_Writer
 
                 $rows = [];
                 $i = 0;
-                foreach (array_values($value) as $row) {
+                foreach ($value as $row) {
                     if (! is_array($row)) {
                         $errors[] = [
                             'field' => "{$path}[{$i}]",
@@ -491,7 +495,7 @@ final class Acf_Writer
                         return null;
                     }
 
-                    $rows['row-'.$i] = $this->convert_sub_fields((array) ($field['sub_fields'] ?? []), $row, $errors, "{$path}[{$i}]");
+                    $rows['row-'.$i] = $this->convert_sub_fields(Value::lookup($field['sub_fields'] ?? null), $row, $errors, "{$path}[{$i}]");
                     $i++;
                 }
 
@@ -802,14 +806,14 @@ final class Acf_Writer
     private function form_shape_subs(array $field, array $values, array $context, array $by_key): array
     {
         $sub_by_key = $by_key;
-        foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+        foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
             $sub = Value::expect_array($sub);
             $sub_by_key[Value::key($sub['key'])] = $sub;
         }
 
         $siblings = array_merge($context, $values);
         $subs = [];
-        foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+        foreach (Value::each($field['sub_fields'] ?? []) as $sub) {
             $sub = Value::expect_array($sub);
             $subs[Value::key($sub['key'])] = $sub;
         }
@@ -892,7 +896,7 @@ final class Acf_Writer
                     '==empty' => self::is_empty_value($have),
                     '!=empty' => ! self::is_empty_value($have),
                     '==contains' => is_string($have_s) && str_contains($have_s, $want),
-                    '==pattern' => is_string($have_s) && (bool) preg_match('/'.str_replace('/', '\/', $want).'/', $have_s),
+                    '==pattern' => is_string($have_s) && preg_match('/'.str_replace('/', '\/', $want).'/', $have_s),
                     default => true,
                 };
 
@@ -988,6 +992,8 @@ final class Acf_Writer
     /**
      * @return array<mixed>
      */
+    // Nothing appends to the list yet, so a fixed empty array reads the same.
+    // @pest-mutate-ignore: AlwaysReturnEmptyArray
     public function warnings(): array
     {
         return $this->warnings;
