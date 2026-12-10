@@ -860,3 +860,71 @@ it('undoes a change that has no created posts and several snapshots, restoring t
 
     expect($out)->toBe(['restored' => [41, 42], 'trashed' => []])->and($rec['restored'])->toBe([[41, ['a' => 1]], [42, ['b' => 2]]]);
 });
+
+/* -- gaps a Linux mutation run found ---------------------------------------------------------------- */
+
+it('takes a single value for the fields of a clinical write as a list of one, without a warning', function (): void {
+    qsetup(['defs' => []]);
+    set_error_handler(static function (int $no, string $str, string $file, int $line): never {
+        throw new ErrorException($str, 0, $no, $file, $line);
+    });
+
+    try {
+        $live = Review_Queue::live_targets('uamswp/update-provider', ['fields' => 'junk']);
+    } finally {
+        restore_error_handler();
+    }
+
+    expect($live)->toBe([]);
+});
+
+it('resolves a link among the post types its field names, one or several, else among the types the edge table gives', function (): void {
+    $rec = &qsetup([
+        'defs' => [
+            'physician_locations' => ['name' => 'physician_locations', 'post_type' => 'custom'],
+            'expertise_associated' => ['name' => 'expertise_associated', 'post_type' => ['one', 'two']],
+        ],
+        'resolve' => static fn (): WP_Error => new WP_Error('x', 'No.'),
+    ]);
+
+    Review_Queue::live_targets('uamswp/update-provider', ['fields' => ['physician_locations' => 'A']]);
+    Review_Queue::live_targets('uamswp/update-expertise', ['fields' => ['expertise_associated' => 'B']]);
+
+    expect(array_column($rec['resolved'], 0))->toBe([['custom'], ['one', 'two']]);
+});
+
+it('goes on to a mirrored field after one that is not', function (): void {
+    $rec = &qsetup(['defs' => [], 'resolve' => static fn (): WP_Error => new WP_Error('x', 'No.')]);
+
+    Review_Queue::live_targets('uamswp/update-provider', ['fields' => ['bio' => 'x', 'physician_locations' => 'A']]);
+
+    expect($rec['resolved'])->toBe([[['location'], 'A']]);
+});
+
+it('matches the tool of a clinical resource by its dashed name', function (): void {
+    $rec = &qsetup(['defs' => []]);
+
+    Review_Queue::live_targets('uamswp/create-clinical-resource', ['fields' => ['x' => 1]]);
+    Review_Queue::live_targets('uamswp/update-clinical_resource', ['fields' => ['x' => 1]]);
+
+    expect(array_column($rec['fields_for'], 'post_type'))->toBe(['clinical-resource']);
+});
+
+it('replays the input of a held change with its nested lists as arrays', function (): void {
+    $seen = [];
+    qsetup(['rows' => [7 => qrow(['input' => '{"sections":[{"type":"prose","fields":{"a":1}}]}'])], 'ability' => qability(['post_id' => 41], false, null, $seen)]);
+
+    Review_Queue::approve(7);
+
+    expect($seen[0][0])->toBe(['sections' => [['type' => 'prose', 'fields' => ['a' => 1]]]]);
+});
+
+it('keeps the change number prefix of a failure message that only starts like it', function (): void {
+    $rec = &qsetup(['rows' => [5 => qrow(['id' => '5'])], 'ability' => qability(new WP_Error('uamswp_exception', 'Change #50 was odd.'))]);
+
+    Review_Queue::approve(5);
+
+    $logged = $rec['audit'][0][2];
+
+    expect($logged->get_error_message())->toBe('Change #5: Change #50 was odd.');
+});

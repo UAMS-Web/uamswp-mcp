@@ -206,6 +206,8 @@ final class Provider_Gate
                 }
             }
 
+            // Adding coerces a numeric string, and false, to a number the same way the cast does.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $rows_deleted += (int) $wpdb->delete($table, ['post_id' => $twin]); // phpcs:ignore WordPress.DB
         }
 
@@ -245,6 +247,8 @@ final class Provider_Gate
             return '';
         }
 
+        // A list decoded from JSON encodes again, so the cast only satisfies the return type.
+        // @pest-mutate-ignore: RemoveStringCast
         return $json ? (string) wp_json_encode($keep) : serialize($keep); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
     }
 
@@ -262,7 +266,7 @@ final class Provider_Gate
         $reject = Clinical_Types::rejected_fields('provider');
         $notes = [];
         $derived = Clinical_Types::types()['provider']['derived'] ?? [];
-        $deprecated = array_values(array_diff($reject, $derived));
+        $deprecated = array_diff($reject, $derived);
         if ($deprecated !== []) {
             $notes[] = 'Not compared (deprecated, not writable): '.implode(', ', $deprecated).'.';
         }
@@ -341,7 +345,7 @@ final class Provider_Gate
         // no save adds a row, so a new twin never has one.
         $wpdb = Value::db();
         $table = $wpdb->prefix.'uamswp_physicians';
-        $has_table = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)); // phpcs:ignore WordPress.DB
+        $has_table = $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)); // phpcs:ignore WordPress.DB
         if ($has_table && ! self::custom_tables_write()) {
             $notes[] = 'Not compared: the uamswp_physicians table. ACF Custom Database Tables is not active, so saves no longer write it.';
         } elseif ($has_table) {
@@ -355,7 +359,7 @@ final class Provider_Gate
                 ];
             } elseif ($row_a) {
                 $mapped = self::mapped_columns('uamswp_physicians');
-                $stale = $mapped !== [] ? array_values(array_diff(array_keys($row_a), $mapped)) : [];
+                $stale = $mapped !== [] ? array_diff(array_keys($row_a), $mapped) : [];
                 if ($stale !== []) {
                     $notes[] = 'Not compared (table columns ACF Custom Database Tables no longer writes): '.implode(', ', $stale).'.';
                 }
@@ -385,6 +389,8 @@ final class Provider_Gate
         // FacetWP index rows.
         $idx = $wpdb->prefix.'facetwp_index';
         if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $idx))) { // phpcs:ignore WordPress.DB
+            // A numeric string compares and prints as the number does, so the cast on the reference count is not observable.
+            // @pest-mutate-ignore: RemoveIntegerCast
             $ca = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $ref)); // phpcs:ignore WordPress.DB
             $cb = (int) $wpdb->get_var(Value::prepare("SELECT COUNT(*) FROM {$idx} WHERE post_id = %d", $twin)); // phpcs:ignore WordPress.DB
             if (get_post_status($twin) !== 'publish') {
@@ -444,6 +450,8 @@ final class Provider_Gate
         }
 
         $file = trailingslashit(Value::str(ACFCDT_JSON_DIR)).'table_'.$table.'.json';
+        // is_readable() guards the read, so file_get_contents() does not return false here and the cast changes nothing.
+        // @pest-mutate-ignore: RemoveStringCast
         $def = is_readable($file) ? json_decode((string) file_get_contents($file), true) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions
         if (! is_array($def) || empty($def['columns'])) {
             return [];
@@ -467,7 +475,7 @@ final class Provider_Gate
      */
     private static function decode_list($v)
     {
-        if (is_string($v) && $v !== '' && $v[0] === '[') {
+        if (is_string($v) && str_starts_with($v, '[')) {
             $j = json_decode($v, true);
 
             return is_array($j) ? $j : $v;
@@ -483,7 +491,7 @@ final class Provider_Gate
      */
     private static function is_post_ref(array $field): bool
     {
-        return in_array($field['type'] ?? '', ['relationship', 'post_object'], true);
+        return in_array($field['type'], ['relationship', 'post_object'], true);
     }
 
     /**
@@ -498,7 +506,7 @@ final class Provider_Gate
             $kept = array_values(
                 array_filter(
                     $v,
-                    static fn ($id): bool => ! is_numeric($id) || (bool) get_post_type((int) $id)
+                    static fn ($id): bool => ! is_numeric($id) || get_post_type((int) $id) !== false
                 )
             );
 
@@ -524,13 +532,14 @@ final class Provider_Gate
         switch ($field['type']) {
             case 'repeater':
                 $rows = [];
+                $subs = Value::lookup($field['sub_fields'] ?? null);
                 foreach ((array) $v as $row) {
                     $r = [];
                     $cells = Value::lookup($row);
-                    foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                    foreach ($subs as $sub) {
                         $sub = Value::expect_array($sub);
                         $key = Value::key($sub['key']);
-                        if (isset($cells[$key]) && $this->usable_raw($sub, $cells[$key]) && $this->sub_visible($sub, (array) $row, (array) $field['sub_fields'])) {
+                        if (isset($cells[$key]) && $this->usable_raw($sub, $cells[$key]) && $this->sub_visible($sub, $cells, $subs)) {
                             $conv = $this->raw_to_names($sub, $cells[$key]);
                             if ($conv !== []) {
                                 $r[Value::key($sub['name'])] = $conv;
@@ -545,10 +554,11 @@ final class Provider_Gate
             case 'group':
             case 'clone':
                 $g = [];
-                foreach ((array) ($field['sub_fields'] ?? []) as $sub) {
+                $subs = Value::lookup($field['sub_fields'] ?? null);
+                foreach ($subs as $sub) {
                     $sub = Value::expect_array($sub);
                     $key = Value::key($sub['key']);
-                    if (is_array($v) && isset($v[$key]) && $this->usable_raw($sub, $v[$key]) && $this->sub_visible($sub, $v, (array) $field['sub_fields'])) {
+                    if (is_array($v) && isset($v[$key]) && $this->usable_raw($sub, $v[$key]) && $this->sub_visible($sub, $v, $subs)) {
                         $conv = $this->raw_to_names($sub, $v[$key]);
                         if ($conv !== []) {
                             $g[Value::key($sub['name'])] = $conv;
@@ -613,17 +623,14 @@ final class Provider_Gate
     private function normalize($v)
     {
         // ACF returns false for "no value stored", and an empty multi-value field may be stored as ""
-        // or read back as its [] default. All of these mean "no value".
-        if (in_array($v, [false, null, []], true)) {
+        // or read back as its [] default. All of these mean "no value": false and null read as an empty
+        // string below, and an empty list is the case that needs its own answer.
+        if ($v === []) {
             return '';
         }
 
         if (is_array($v)) {
             return wp_json_encode(array_map([$this, 'normalize'], $v));
-        }
-
-        if ($v === true) {
-            return '1';
         }
 
         return trim(Value::str($v));

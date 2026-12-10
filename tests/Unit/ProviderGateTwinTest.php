@@ -158,7 +158,7 @@ function gdefs(array ...$fields): array
  */
 function &gsetup(array $o = []): array
 {
-    $rec = ['write' => [], 'deleted' => [], 'cleaned' => [], 'get_field' => []];
+    $rec = ['write' => [], 'deleted' => [], 'cleaned' => [], 'get_field' => [], 'fields_for' => [], 'terms_args' => []];
     $db = new GateTwinDb;
     $db->answer = $o['db'] ?? null;
     $GLOBALS['wpdb'] = $db;
@@ -170,7 +170,8 @@ function &gsetup(array $o = []): array
     });
     Functions\when('taxonomy_exists')->alias(static fn (string $t): bool => in_array($t, $o['taxonomies'] ?? ['building'], true));
     Functions\when('get_post')->alias(static fn (int $id): ?object => $o['posts'][$id] ?? null);
-    Functions\when('get_post_type')->alias(static fn (int $id): string|false => in_array($id, $o['existing'] ?? [], true) ? 'provider' : false);
+    // Strict about its argument: WordPress takes a number or a post, and the gate must hand it an integer.
+    Functions\when('get_post_type')->alias(static fn (mixed $id): string|false => is_int($id) && in_array($id, $o['existing'] ?? [], true) ? 'provider' : false);
     Functions\when('get_post_status')->alias(static fn (int $id): string|false => $o['status'][$id] ?? 'draft');
     Functions\when('get_post_thumbnail_id')->alias(static fn (int $id): mixed => $o['thumb'] ?? 0);
     Functions\when('is_wp_error')->alias(static fn (mixed $v): bool => $v instanceof WP_Error);
@@ -184,8 +185,16 @@ function &gsetup(array $o = []): array
     Functions\when('wp_json_encode')->alias(static fn (mixed $v): string|false => json_encode($v));
     Functions\when('trailingslashit')->alias(static fn (string $s): string => rtrim($s, '/\\').'/');
     Functions\when('get_object_taxonomies')->alias(static fn (string $type): array => $o['object_taxonomies'] ?? []);
-    Functions\when('wp_get_object_terms')->alias(static fn (int $id, string $tax, array $args): mixed => $o['terms'][$id][$tax] ?? []);
-    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static fn (array $loc): array => $o['defs'] ?? []);
+    Functions\when('wp_get_object_terms')->alias(static function (int $id, string $tax, array $args) use (&$rec, $o): mixed {
+        $rec['terms_args'][] = $args;
+
+        return $o['terms'][$id][$tax] ?? [];
+    });
+    Patchwork\redefine([Acf_Schema::class, 'fields_for'], static function (array $loc) use (&$rec, $o): array {
+        $rec['fields_for'][] = $loc;
+
+        return $o['defs'] ?? [];
+    });
     Patchwork\redefine([Acf_Schema::class, 'enclosing_tab'], static fn (array $field): ?array => $o['tabs'][$field['key']] ?? null);
     Patchwork\redefine([Acf_Schema::class, 'deprecated_names'], static fn (array $loc): array => $o['deprecated'] ?? []);
     Patchwork\redefine([Provider_Gate::class, 'custom_tables_write'], static fn (): bool => $o['custom_tables'] ?? true);
@@ -213,7 +222,7 @@ it('rebuilds the reference as writer input, by field name, with no skips when no
 it('leaves out the names the writer rejects, and the empty values', function (): void {
     $derived = Clinical_Types::types()['provider']['derived'][0];
     gsetup([
-        'defs' => gdefs(gf($derived), gf('kept'), gf('old'), gf('blank'), gf('none'), gf('off'), gf('list')),
+        'defs' => gdefs(gf($derived), gf('old'), gf('blank'), gf('none'), gf('off'), gf('list'), gf('kept')),
         'deprecated' => ['old'],
         'values' => [5 => ['field_'.$derived => 'x', 'field_kept' => 'k', 'field_old' => 'o', 'field_blank' => '', 'field_off' => false, 'field_list' => []]],
     ]);
@@ -571,11 +580,13 @@ it('reports a differing ACF value with both sides shortened, and treats empty va
 });
 
 it('shortens at sixty characters exactly', function (): void {
-    gsetup(gpair(['defs' => gdefs(gf('a'), gf('b')), 'values' => [5 => ['field_a' => str_repeat('a', 60), 'field_b' => str_repeat('b', 61)], 9 => ['field_a' => '', 'field_b' => '']]]));
+    $sixty = substr(str_repeat('0123456789', 7), 0, 60);
+    $sixty_one = substr(str_repeat('abcdefghij', 7), 0, 61);
+    gsetup(gpair(['defs' => gdefs(gf('a'), gf('b')), 'values' => [5 => ['field_a' => $sixty, 'field_b' => $sixty_one], 9 => ['field_a' => '', 'field_b' => '']]]));
 
     $out = (new Provider_Gate)->compare(5, 9);
 
-    expect($out['diffs'][0]['reference'])->toBe(str_repeat('a', 60))->and($out['diffs'][1]['reference'])->toBe(str_repeat('b', 57).'...');
+    expect($out['diffs'][0]['reference'])->toBe($sixty)->and($out['diffs'][1]['reference'])->toBe(substr($sixty_one, 0, 57).'...');
 });
 
 it('names a value that cannot be encoded', function (): void {
@@ -605,15 +616,21 @@ it('compares links to posts without the ones that are gone', function (): void {
 it('compares the post row columns, naming each that differs', function (): void {
     gsetup(['posts' => [
         5 => gp(['ID' => 5, 'post_excerpt' => 'E', 'post_parent' => 3, 'menu_order' => 1]),
-        9 => gp(['ID' => 9, 'post_excerpt' => 'F', 'post_parent' => '3', 'menu_order' => 2]),
+        9 => gp(['ID' => 9, 'post_excerpt' => 'F', 'post_parent' => '4', 'menu_order' => 2]),
     ]]);
 
     $out = (new Provider_Gate)->compare(5, 9);
+    gsetup(['posts' => [
+        5 => gp(['ID' => 5, 'post_parent' => 3, 'menu_order' => 1]),
+        9 => gp(['ID' => 9, 'post_parent' => '3', 'menu_order' => '1']),
+    ]]);
+    $same = (new Provider_Gate)->compare(5, 9);
 
     expect($out['diffs'])->toBe([
         ['what' => 'post:post_excerpt', 'reference' => 'E', 'twin' => 'F'],
+        ['what' => 'post:post_parent', 'reference' => '3', 'twin' => '4'],
         ['what' => 'post:menu_order', 'reference' => '1', 'twin' => '2'],
-    ]);
+    ])->and($same['diffs'])->toBe([]);
 });
 
 it('fails the gate when either post is gone', function (): void {
@@ -822,4 +839,136 @@ it('does not take a class that merely contains the plugin namespace for the plug
     }, 'save']]]])];
 
     expect(Provider_Gate::custom_tables_write())->toBeFalse();
+});
+
+/* -- gaps a Linux mutation run found ---------------------------------------------------------------- */
+
+it('reads the provider fields and every value as stored, not as formatted', function (): void {
+    $rec = &gsetup(gpair(['defs' => gdefs(gf('a'), gf('b', 'relationship')), 'values' => [5 => ['field_a' => 'x', 'field_b' => [10]], 9 => ['field_a' => 'y']], 'existing' => [10]]));
+
+    (new Provider_Gate)->build_input(5);
+    $built = $rec['get_field'];
+    $built_for = $rec['fields_for'];
+    (new Provider_Gate)->compare(5, 9);
+
+    expect($built_for)->toBe([['post_type' => 'provider']])
+        ->and(array_unique(array_column($built, 2)))->toBe([false])
+        ->and(count($rec['get_field']))->toBe(count($built) + 4)
+        ->and(array_unique(array_column($rec['get_field'], 2)))->toBe([false])
+        ->and($rec['fields_for'])->toBe([['post_type' => 'provider'], ['post_type' => 'provider']]);
+});
+
+it('asks for the term ids of each taxonomy, and sorts both sides before comparing', function (): void {
+    $rec = &gsetup(gpair([
+        'object_taxonomies' => ['region'],
+        'terms' => [5 => ['region' => [1, 2]], 9 => ['region' => [2, 1]]],
+    ]));
+
+    $out = (new Provider_Gate)->compare(5, 9);
+
+    expect($out['diffs'])->toBe([])->and($rec['terms_args'])->toBe([['fields' => 'ids'], ['fields' => 'ids']]);
+});
+
+it('names the ids of deleted links as numbers, whatever way they were stored', function (): void {
+    gsetup(['defs' => gdefs(gf('locs', 'relationship')), 'values' => [5 => ['field_locs' => ['07', '08']]], 'existing' => [8]]);
+
+    $out = (new Provider_Gate)->build_input(5);
+
+    expect($out['skipped'])->toBe(['locs link(s) to deleted post(s) 7']);
+});
+
+it('keeps a single link that is not a post id, or is zero, as it is', function (): void {
+    gsetup([
+        'defs' => gdefs(gf('boss', 'post_object'), gf('zero', 'post_object'), gf('text', 'post_object'), gf('float', 'post_object'), gf('str', 'post_object')),
+        'values' => [5 => ['field_boss' => 'abc', 'field_zero' => '0', 'field_text' => 0, 'field_float' => '0.0', 'field_str' => '14']],
+        'existing' => [14],
+    ]);
+
+    $out = (new Provider_Gate)->build_input(5);
+
+    expect($out['input'])->toBe(['boss' => 'abc', 'zero' => '0', 'text' => 0, 'float' => '0.0', 'str' => '14'])->and($out['skipped'])->toBe([]);
+});
+
+it('goes on to the next field after one with an empty value, and after one with no sub-field value', function (): void {
+    gsetup([
+        'defs' => gdefs(gf('blank'), gf('g', 'group', ['sub_fields' => [gf('a')]]), gf('kept')),
+        'values' => [5 => ['field_blank' => '', 'field_g' => ['field_a' => null], 'field_kept' => 'k']],
+    ]);
+
+    expect((new Provider_Gate)->build_input(5)['input'])->toBe(['kept' => 'k']);
+});
+
+it('leaves out an empty reference sub-field of every type, and a group or repeater that holds nothing else', function (): void {
+    $types = ['taxonomy', 'post_object', 'relationship', 'image', 'file', 'gallery', 'user'];
+    $subs = array_map(static fn (string $t): array => gf('s_'.$t, $t, ['taxonomy' => 'building']), $types);
+    $values = array_combine(array_map(static fn (string $t): string => 'field_s_'.$t, $types), array_fill(0, count($types), ''));
+    gsetup([
+        'defs' => gdefs(gf('g', 'group', ['sub_fields' => $subs]), gf('r', 'repeater', ['sub_fields' => $subs])),
+        'values' => [5 => ['field_g' => $values, 'field_r' => [$values]]],
+    ]);
+
+    $out = (new Provider_Gate)->build_input(5);
+
+    expect($out['input'])->toBe(['r' => [[]]]);
+});
+
+it('sends nothing for a group whose value is not a list of sub-fields, and one empty row for a repeater that is not', function (): void {
+    gsetup([
+        'defs' => gdefs(gf('g', 'group', ['sub_fields' => [gf('a')]]), gf('r', 'repeater', ['sub_fields' => [gf('a')]])),
+        'values' => [5 => ['field_g' => 'junk', 'field_r' => 'junk']],
+    ]);
+
+    expect((new Provider_Gate)->build_input(5)['input'])->toBe(['r' => [[]]]);
+});
+
+it('compares a field after a deprecated one, and the lists of nested values by what they hold', function (): void {
+    gsetup(gpair([
+        'defs' => gdefs(gf('old'), gf('a'), gf('n')),
+        'deprecated' => ['old'],
+        'values' => [5 => ['field_old' => 'o', 'field_a' => 'x', 'field_n' => [false, 'p']], 9 => ['field_a' => 'y', 'field_n' => ['', 'p']]],
+    ]));
+
+    $out = (new Provider_Gate)->compare(5, 9);
+
+    expect($out['diffs'])->toBe([['what' => 'acf:a', 'reference' => 'x', 'twin' => 'y']]);
+});
+
+it('decodes a list of objects in a post link column to arrays before comparing', function (): void {
+    gsetup(gpair([
+        'db' => gtables(true, ['post_id' => '5', 'locs' => '[{"a":1}]'], ['post_id' => '9', 'locs' => '[{"a":1}]']),
+        'defs' => gdefs(gf('locs', 'relationship')),
+    ]));
+
+    expect((new Provider_Gate)->compare(5, 9)['diffs'])->toBe([]);
+});
+
+it('reads the FacetWP counts as numbers, and accepts a single indexed row for the twin', function (): void {
+    $counts = static fn (string $ref, string $twin): Closure => static function (string $m, string $q) use ($ref, $twin): mixed {
+        if ($m === 'get_var' && str_contains($q, 'SHOW TABLES')) {
+            return str_contains($q, 'facetwp_index') ? 'wp_facetwp_index' : null;
+        }
+
+        return $m === 'get_var' && str_contains($q, 'COUNT') ? (str_contains($q, 'post_id = 5') ? $ref : $twin) : null;
+    };
+    gsetup(gpair(['db' => $counts('3', '0'), 'status' => [9 => 'publish']]));
+    $none = (new Provider_Gate)->compare(5, 9);
+    gsetup(gpair(['db' => $counts('3', '1'), 'status' => [9 => 'publish']]));
+    $one = (new Provider_Gate)->compare(5, 9);
+
+    expect($none['diffs'])->toBe([['what' => 'facetwp_index', 'reference' => '3 rows', 'twin' => '0 rows']])->and($one['diffs'])->toBe([]);
+});
+
+it('goes on to the second custom table when the first does not exist', function (): void {
+    $answer = static function (string $m, string $q): mixed {
+        if ($m === 'get_var') {
+            return str_contains($q, "'wp_uamswp_locations'") ? 'wp_uamswp_locations' : null;
+        }
+
+        return $m === 'get_col' ? ['id', 'post_id'] : [];
+    };
+    $rec = &gsetup(['posts' => [41 => gtwin()], 'db' => $answer]);
+
+    Provider_Gate::remove_twin(41);
+
+    expect($rec['db']->of('delete'))->toBe([['delete', 'wp_uamswp_locations', ['post_id' => 41]]]);
 });

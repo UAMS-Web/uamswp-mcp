@@ -82,6 +82,8 @@ final class Review_Queue
     /** The ability's name after uamswp/, or '' for a name in any other namespace. */
     private static function short_name(string $ability): string
     {
+        // Callers compare the name with known names, so any default that matches none of them reads the same.
+        // @pest-mutate-ignore: EmptyStringToNotEmpty
         return str_starts_with($ability, 'uamswp/') ? substr($ability, strlen('uamswp/')) : '';
     }
 
@@ -136,6 +138,8 @@ final class Review_Queue
             foreach (['from', 'to'] as $side) {
                 $id = $r->post([Value::str($input[$side.'_type'] ?? '')], $input[$side] ?? '');
                 if (! is_wp_error($id)) {
+                    // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+                    // @pest-mutate-ignore: RemoveIntegerCast
                     $ids[] = (int) $id;
                 }
             }
@@ -148,7 +152,7 @@ final class Review_Queue
             )
         );
         // Publishing (or scheduling) a draft makes it live too.
-        if (! $live && $short === 'set-status' && in_array(Value::str($input['status'] ?? ''), self::LIVE, true) && ! empty($input['post_id'])) {
+        if (! $live && $short === 'set-status' && in_array($input['status'] ?? null, self::LIVE, true) && ! empty($input['post_id'])) {
             $live[] = Value::int($input['post_id']);
         }
 
@@ -181,12 +185,16 @@ final class Review_Queue
         $resolver = new Reference_Resolver;
         $ids = [];
         foreach ($fields as $name => $value) {
+            // Array keys are strings or integers, and an integer never names a field, so the cast reads the same.
+            // @pest-mutate-ignore: RemoveStringCast
             $name = (string) $name;
             $def = $defs[$name] ?? ['name' => $name];
             if (! Clinical_Types::mirrored($def)) {
                 continue;
             }
 
+            // The names in the edge table are strings, so a loose match finds the same keys as a strict one.
+            // @pest-mutate-ignore: TrueToFalse
             $types = (array) ($def['post_type'] ?? array_keys($edges, $name, true));
             foreach ((array) $value as $ref) {
                 if (! is_int($ref) && (! is_string($ref) || $ref === '')) {
@@ -195,6 +203,8 @@ final class Review_Queue
 
                 $id = $resolver->post(Value::strings($types), $ref);
                 if (! is_wp_error($id)) {
+                    // The resolver is declared to return an int or a WP_Error, so the cast changes nothing at run time.
+                    // @pest-mutate-ignore: RemoveIntegerCast
                     $ids[] = (int) $id;
                 }
             }
@@ -211,10 +221,12 @@ final class Review_Queue
     /** The clinical post type a create-* or update-* tool writes, or null for any other tool. */
     private static function clinical_type(string $short): ?string
     {
+        // The pattern is valid, so preg_replace() never returns null and the cast changes nothing.
+        // @pest-mutate-ignore: RemoveStringCast
         $target = (string) preg_replace('/^(create|update)-/', '', $short);
         foreach (array_keys(Clinical_Types::types()) as $type) {
-            if (str_replace('_', '-', (string) $type) === $target) {
-                return (string) $type;
+            if ($type === $target) {
+                return $type;
             }
         }
 
@@ -447,6 +459,8 @@ final class Review_Queue
             ],
             ['id' => $id]
         );
+        // The result only decides whether the call is logged as an error, and true or false are both not one.
+        // @pest-mutate-ignore: TrueToFalse
         self::audit('reject-change', $id, true);
 
         return true;
@@ -491,9 +505,9 @@ final class Review_Queue
 
         $journal = Value::lookup(Value::unserialized($row['journal']));
         $changed = [];
-        foreach ((array) ($journal['after'] ?? []) as $post_id => $hash) {
-            if (! Change_Journal::unchanged((int) $post_id, Value::str($hash))) {
-                $changed[] = (int) $post_id;
+        foreach (Value::each($journal['after'] ?? []) as $post_id => $hash) {
+            if (! Change_Journal::unchanged(Value::int($post_id), Value::str($hash))) {
+                $changed[] = Value::int($post_id);
             }
         }
 
@@ -522,13 +536,13 @@ final class Review_Queue
             return null;
         }
 
-        $journal = (array) Value::unserialized($row['journal']);
+        $journal = Value::lookup(Value::unserialized($row['journal']));
         if (! ($journal['custom_tables'] ?? true)) {
             return null;
         }
 
-        foreach ((array) ($journal['before'] ?? []) as $snap) {
-            foreach ((array) (Value::lookup($snap)['tables'] ?? []) as $table_row) {
+        foreach (Value::each($journal['before'] ?? []) as $snap) {
+            foreach (Value::each(Value::lookup($snap)['tables'] ?? []) as $table_row) {
                 if (is_array($table_row)) {
                     return 'It was made while ACF Custom Database Tables kept provider and location values, and that plugin has since been turned off. Undoing it would put back out-of-date values. Edit the records by hand instead.';
                 }
@@ -563,7 +577,7 @@ final class Review_Queue
 
         $journal = Value::lookup(Value::unserialized($row['journal']));
         $trashed = [];
-        foreach ((array) ($journal['created'] ?? []) as $post_id) {
+        foreach (Value::each($journal['created'] ?? []) as $post_id) {
             if (get_post(Value::int($post_id)) && get_post_status(Value::int($post_id)) !== 'trash') {
                 wp_trash_post(Value::int($post_id));
                 $trashed[] = Value::int($post_id);
@@ -572,9 +586,9 @@ final class Review_Queue
 
         // Restore after trashing: trashing can run save hooks that touch the linked records again.
         $restored = [];
-        foreach ((array) ($journal['before'] ?? []) as $post_id => $snap) {
-            Change_Journal::restore((int) $post_id, (array) $snap);
-            $restored[] = (int) $post_id;
+        foreach (Value::each($journal['before'] ?? []) as $post_id => $snap) {
+            Change_Journal::restore(Value::int($post_id), Value::lookup($snap));
+            $restored[] = Value::int($post_id);
         }
 
         $wpdb->update( // phpcs:ignore WordPress.DB
@@ -586,6 +600,8 @@ final class Review_Queue
             ],
             ['id' => $id]
         );
+        // The result only decides whether the call is logged as an error, and true or false are both not one.
+        // @pest-mutate-ignore: TrueToFalse
         self::audit('undo-change', $id, true, $even_if_changed);
 
         return [
