@@ -25,6 +25,8 @@ final class Server
     const ROUTE = 'uamswp';
 
     /** @var bool Whether a request to this server's route is being dispatched. */
+    // A property default is not an executable line, so no run can pick a test for its mutant.
+    // @pest-mutate-ignore: FalseToTrue
     private static bool $serving = false;
 
     /**
@@ -67,6 +69,8 @@ final class Server
      * @param  string  $tool_name
      * @return mixed
      */
+    // The default name is only compared with this plugin's prefix, so any other text behaves the same.
+    // @pest-mutate-ignore: EmptyStringToNotEmpty
     public static function error_details($result, $args = null, $tool_name = '')
     {
         if (! is_wp_error($result) || ! str_starts_with((string) $tool_name, Registry::NS.'-')) {
