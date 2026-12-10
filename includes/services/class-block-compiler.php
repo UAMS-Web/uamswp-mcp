@@ -746,13 +746,11 @@ final class Block_Compiler
                     $flush_list();
                     $list = [
                         'ordered' => $ordered,
-                        // The append below creates the list when the key is missing.
-                        // @pest-mutate-ignore: RemoveArrayItem
-                        'items' => [],
+                        'items' => [$m[2]],
                     ];
+                } else {
+                    $list['items'][] = $m[2];
                 }
-
-                $list['items'][] = $m[2];
 
                 continue;
             }
