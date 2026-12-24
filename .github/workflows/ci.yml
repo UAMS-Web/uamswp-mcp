@@ -54,7 +54,7 @@ jobs:
   checks:
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@c02fada042cad7da5740aea881ab9439eac0099e # v0.35.0
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@982920498e81d0348c0a5b4206edb2c35985099e # v0.36.0
     with:
       # The plugin has no mutation job in the chain yet; the manual mutation.yml measures it.
       mutate: false
