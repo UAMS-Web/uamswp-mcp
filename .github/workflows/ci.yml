@@ -8,7 +8,7 @@ name: CI
 # report as `checks / <job name> (<operating system>)`.
 #
 # Template: .claude/skills/code-quality/templates/ci.yml in UAMS-Web/uams-claude-skills.
-# The pinned reference: `uses:` names the commit the release tag `v0.28.2` points to, with the tag
+# The pinned reference: `uses:` names the commit the release tag `v0.39.6` points to, with the tag
 # in a comment, never a branch, so a change to the shared chain reaches this repository only when
 # the commit here moves. Read a tag's commit with
 # `git ls-remote <repository> 'refs/tags/vX.Y.Z' 'refs/tags/vX.Y.Z^{}'`: the `^{}` line when the
@@ -54,7 +54,7 @@ jobs:
   checks:
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@v0.39.6
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@f3297abb1ce229ec77feb315c2c70fee135fda77 # v0.39.6
     with:
       # The plugin has no mutation job in the chain yet; the manual mutation.yml measures it.
       mutate: false
