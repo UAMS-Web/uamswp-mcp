@@ -100,5 +100,3 @@ Developers:
 
 - Josh Daugherty
 - Brent Passmore
-
-This sentnce is misspelled on purpose and is removed again.
