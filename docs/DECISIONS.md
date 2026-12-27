@@ -97,3 +97,13 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** The shared chain's own integration job: it installs no companion plugins (#129).
 
 **Companion.** #170.
+
+## 2026-12-27 The jobs follow the runners of the shared chain (#170)
+
+**Decision.** The `checks` call sets `linux-only: false`, so each job runs on the systems the shared chain classifies it for: the Unit suite on Linux, Windows and macOS, the other jobs on Linux.
+
+**Why.** `UAMS-Web/uams-claude-skills#1387` sets one rule for each type of job in every public plugin. Unit tests use file paths and run commands, which differ between systems, and the plugins are developed on Windows and macOS. Until the chain moves the audit of the mutation annotations to Linux (`UAMS-Web/uams-ci-workflows#266`), that job runs on three systems as well.
+
+**Rejected.** `all-platform-jobs: pest`, which has to be edited in each plugin that turns on another job the chain runs on three systems.
+
+**Companion.** #170.
