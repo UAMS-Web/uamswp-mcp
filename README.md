@@ -52,7 +52,7 @@ composer setup:integration   # the Integration suite's own setup, in tests/Integ
 composer test:unit
 ```
 
-The Integration suite needs a WordPress core at the version `wp-phpunit/wp-phpunit` is locked to, a database it may wipe, and the MCP Adapter plugin in that core's `wp-content/plugins`. Tests that need ACF PRO, Find-a-Doc, People Showcase or the UAMS 2020 theme skip themselves when those are absent.
+The Integration suite needs a WordPress core (the version `wp-phpunit/wp-phpunit` is locked to, or 6.9 to test the oldest supported one), a database it may wipe, and the MCP Adapter plugin in that core's `wp-content/plugins`. Tests that need ACF PRO, Find-a-Doc, People Showcase or the UAMS 2020 theme skip themselves when those are absent.
 
 ```bash
 WP_TESTS_ABSPATH=/path/to/wordpress \
@@ -60,11 +60,11 @@ WP_TESTS_DB_NAME=uamswp_mcp_tests WP_TESTS_DB_USER=root WP_TESTS_DB_PASSWORD= WP
 composer test:integration
 ```
 
-Set `WP_MULTISITE=1` to run the Integration suite as a multisite. CI runs it both ways.
+Set `WP_MULTISITE=1` to run the Integration suite as a multisite. CI runs it both ways on PHP 8.4, and once more as a single site on the oldest versions the plugin supports, WordPress 6.9 and PHP 8.2.
 
 **The test installer drops every table in `WP_TESTS_DB_NAME`.** Never point it at a site's database; the bootstrap refuses when the name matches the `wp-config.php` beside `WP_TESTS_ABSPATH`. On a Mac with Herd, `bin/setup-local-tests.sh` builds a test site linked to the real site's plugins and theme, and `bin/run-tests.sh` runs both suites against it.
 
-Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): no test runs on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). Development and both suites run on PHP 8.4.27 (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
+Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): the `floor` leg of the CI `integration` job runs the Integration suite on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). The Unit suite does not run on it, because Pest 5 needs PHP 8.4. Development and both suites run on PHP 8.4.27 (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
 
 
 ## Local CI

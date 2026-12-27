@@ -1,5 +1,5 @@
 name: Set up PHP and Composer
-description: Install PHP (8.4 by default), restore the Composer cache, and install the locked dependencies. Run after actions/checkout.
+description: Install PHP (8.4 by default), restore the Composer cache, and install the locked root dependencies unless told not to. Run after actions/checkout.
 
 # Template: .claude/skills/code-quality/templates/setup-action.yml in
 # UAMS-Web/uams-claude-skills, copied to .github/actions/setup/action.yml. The ci.yml
@@ -15,6 +15,10 @@ inputs:
     description: The coverage driver to install, as shivammathur/setup-php names it. `none` for every job except the one that runs mutation testing, which passes `pcov`.
     required: false
     default: none
+  root:
+    description: Install the root Composer setup. Its development tools need PHP 8.4, so a job on an older PHP turns it off.
+    required: false
+    default: 'true'
 
 runs:
   using: composite
@@ -35,9 +39,10 @@ runs:
       uses: actions/cache@v6
       with:
         path: ${{ steps.composer-cache.outputs.dir }}
-        key: composer-${{ runner.os }}-php${{ inputs.php-version }}-${{ hashFiles('composer.lock') }}
+        key: composer-${{ runner.os }}-php${{ inputs.php-version }}-${{ hashFiles('composer.lock', 'tests/Integration/composer.lock') }}
         restore-keys: composer-${{ runner.os }}-
 
     - name: Install Composer dependencies
+      if: inputs.root == 'true'
       shell: bash
       run: composer install --no-interaction --no-progress --prefer-dist

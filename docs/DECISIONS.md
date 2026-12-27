@@ -107,3 +107,15 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Rejected.** `all-platform-jobs: pest`, which has to be edited in each plugin that turns on another job the chain runs on three systems.
 
 **Companion.** #170.
+
+## 2026-12-27 Run the Integration suite on the oldest supported WordPress and PHP (#169)
+
+**Decision.** The `integration` job has a third leg, `floor`: WordPress 6.9 on PHP 8.2, as a single site. It installs only the suite's own Composer setup, with the same `wp-phpunit` 7.0 test library as the other legs. `tests/Integration` resolves its lock for PHP 8.2.
+
+**Why.** The plugin header declares both versions, and until now nothing ran the plugin on either: PHPStan reads WordPress 6.8 stubs, and `lint-floor` only parses the files. Everything the job installs allows WordPress 6.9 and PHP 8.2. MCP Adapter 0.6.1 requires 6.9, ACF PRO 6.8.13.1 requires 6.2, and Find-a-Doc and MinervaKB require 6.8. People Showcase declares no WordPress version.
+
+**Rejected.** The latest 6.9 release: a site may still run 6.9 itself. A second lock for the floor: two sets of test tools to keep current. The shared chain's own floor leg: it installs no companion plugins (#129).
+
+**Residual.** The Unit suite does not run on PHP 8.2, because Pest 5 needs PHP 8.4.
+
+**Companion.** #169.

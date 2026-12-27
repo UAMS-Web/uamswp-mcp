@@ -13,7 +13,7 @@
             "pestphp/pest-plugin": true
         },
         "platform": {
-            "php": "8.4.27"
+            "php": "8.2.0"
         },
         "sort-packages": true
     },
