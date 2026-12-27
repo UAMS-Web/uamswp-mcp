@@ -13,6 +13,7 @@
 absint
 ABSPATH
 acfcdt
+acfe
 acgme
 acmr
 actionsfilters
@@ -70,6 +71,7 @@ blogname
 Blogroll
 bootable
 bpmore
+brandorg
 browsable
 Browsershot
 bypassable
@@ -182,6 +184,7 @@ frmpro
 frontmatter
 futtta
 fwrite
+ganey
 gcid
 geocodes
 geot
@@ -279,11 +282,13 @@ isco
 isset
 joshdaugherty
 José
+journaled
 jsdom
 kbtag
 kbtopic
 killable
 kses
+landingpage
 Larastan
 laravel
 lastname
@@ -299,6 +304,7 @@ likert
 livewhale
 Livewire
 lockfiles
+longtext
 ltrim
 lwcw
 lwcwx
@@ -317,6 +323,7 @@ maxresdefault
 MBASW
 mbstring
 medicalfacility
+medline
 metacharacter
 metacharacters
 metas
@@ -342,6 +349,7 @@ myrideforresearch
 mysqladmin
 mysqli
 narrowings
+negotiables
 nephrology
 nicename
 nightwatch
@@ -395,6 +403,7 @@ pcre
 pecl
 perfile
 personname
+pestphp
 peststan
 pgrep
 phar
@@ -421,6 +430,7 @@ pmxi
 popen
 postalcode
 postconditions
+postid
 postparse
 Postsecondary
 ppid
@@ -439,6 +449,10 @@ probelast
 projectone
 Propaganistas
 prospermeniere
+psemail
+psfreehtml
+psposition
+pssorttext
 psvimeo
 psyoutube
 publicbuilding
@@ -488,6 +502,7 @@ retailbuilding
 rrggbb
 rssfeed
 rtrim
+runcommand
 SAVEQUERIES
 schemaorg
 schoolbuilding
@@ -504,11 +519,15 @@ settingsscreen
 sfwd
 shapetype
 Shivam
+shivammathur
 shopt
 shortpixel
 showinfo
 shpat
 Shuffield
+sideload
+sideloaded
+sideloads
 sigalrm
 simplexml
 singleproduct
@@ -599,6 +618,7 @@ uncompilable
 uncomputed
 unconfigured
 undercounts
+unencodable
 unfetched
 unfollowable
 ungated
@@ -659,6 +679,7 @@ wcag
 webauthn
 webonyx
 webp
+widefat
 wistia
 womenscenter
 worklist

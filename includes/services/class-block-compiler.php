@@ -14,7 +14,7 @@ declare(strict_types=1);
  *                                                     fad-providers, fad-locations, fad-recognitions)
  *
  * The compiler reads block field definitions from ACF at runtime, converts names to keys,
- * resolves references, and serialises with WordPress's own serialize_block(), so the output
+ * resolves references, and serializes with WordPress's own serialize_block(), so the output
  * is byte-compatible with what the editor saves.
  */
 

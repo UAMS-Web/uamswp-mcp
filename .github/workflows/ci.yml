@@ -22,7 +22,7 @@ name: CI
 # the local CI runner (.claude/skills/local-ci/) is then the whole gate.
 #
 # What the chain does not carry from the plugin's earlier job list: the Integration suite stays
-# here as a plain job and is listed in the `needs:` of `CI`. Everything else maps to a chain job:
+# here as a plain job and is listed in the `needs:` of `CI`, and so is the `spell` job. Everything else maps to a chain job:
 # `lint` to `pint`, `phpcs` and `phpstan` (and `rector`), `composer test:unit` to `pest`,
 # `lint-floor` to `floor-lint`, the Composer-script `php -l` pass to `dev-lint`, and the
 # changed-tests report to `changed-tests`. Mutation is off (`mutate: false`); the manual
@@ -153,11 +153,28 @@ jobs:
       - run: composer test:integration 2>&1 | bin/hide-fetched-source.sh
         shell: bash
 
+  # cspell over the whole repository, with `cspell.json` and `project-words.txt` (docs/DECISIONS.md, #172).
+  # The script prints how many files it checked, and fails when that is too few to trust.
+  spell:
+    name: Spell check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
+    if: vars.RUN_REMOTE_CI != 'false'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run spell
+
   # The one check a ruleset requires from this workflow. Keep `needs:` naming the call and every
   # plain job above; the chain's `aggregate-needs` job checks it.
   ci:
     name: CI
-    needs: [checks, integration]
+    needs: [checks, integration, spell]
     # Gated like the jobs it reads: see the RUN_REMOTE_CI note in the header.
     if: always() && vars.RUN_REMOTE_CI != 'false'
     runs-on: ubuntu-latest

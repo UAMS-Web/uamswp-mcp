@@ -67,6 +67,16 @@ Set `WP_MULTISITE=1` to run the Integration suite as a multisite. CI runs it bot
 Two PHP versions, with different jobs. The supported floor is PHP 8.2 (`require.php` and the plugin header's `Requires PHP`): the `floor` leg of the CI `integration` job runs the Integration suite on it, and every shipped file is parsed with it by the `lint-floor` job (the local CI runner, and the Actions workflow). The Unit suite does not run on it, because Pest 5 needs PHP 8.4. Development and both suites run on PHP 8.4.27 (`config.platform.php`), as the shared `tests` skill sets for every UAMS-Web WordPress repository.
 
 
+## Spell check
+
+```bash
+npm ci
+npm run spell
+```
+
+CI runs the same check over the whole repository. Reword first. A word that only some files use goes in an `overrides` entry of `cspell.json`, with its reason, and a word used across the plugin goes in `project-words.txt`.
+
+
 ## Local CI
 
 ```bash

@@ -119,3 +119,13 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Residual.** The Unit suite does not run on PHP 8.2, because Pest 5 needs PHP 8.4.
 
 **Companion.** #169.
+
+## 2026-12-27 A plain `spell` job checks the whole repository (#172)
+
+**Decision.** `ci.yml` has its own `spell` job, the plugin template's, which runs `npm run spell` (cspell) over every file on each pull request and on `main`. `package.json` holds cspell alone. A word that only some files use is allowed for those files in `cspell.json`, and `project-words.txt` holds the words used across the plugin.
+
+**Why.** `cspell.json` and `project-words.txt` were here and no job read them, so 170 unknown words had collected in 55 files.
+
+**Rejected.** The shared chain's `spell` input: on a pull request it reads the changed files only, so a change to the word list can break a file the pull request does not touch, and `main` then fails.
+
+**Companion.** #172.

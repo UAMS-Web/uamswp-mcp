@@ -86,6 +86,12 @@
       ]
     },
     {
+      "name": "spell",
+      "run": "npm run spell",
+      "always": true,
+      "requires": ["node_modules/cspell", "bin:npm"]
+    },
+    {
       "name": "pest-unit",
       "run": "composer test:unit",
       "paths": [
