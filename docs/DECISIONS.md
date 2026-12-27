@@ -87,3 +87,23 @@ Every entry heading is `## YYYY-MM-DD`, a space, and a short title. Leave exactl
 **Residual.** Which roles defined outside Find-a-Doc may write these records without the capability has not been checked.
 
 **Companion.** #147 (`## Decision`).
+
+## 2026-12-26 The Integration suite runs as a single site and as a multisite, and Dependabot proposes updates (#170)
+
+**Decision.** The `integration` job runs twice, as a single site and as a multisite, with a 30-minute limit and the shared setup action. `.github/dependabot.yml` covers the GitHub Actions and both Composer setups. It leaves out WordPress stubs from 6.9, `wp-phpunit` from 7.1, and in `tests/Integration` Pest from 4 and PHPUnit from 12.
+
+**Why.** `Plugin` installs its tables for each site of a network, on activation and when a site is added, and only mocked Unit tests ran that code. The versions left out are the ones this repository holds back on purpose: the stubs, and a Pest and PHPUnit that `wp-phpunit` runs under.
+
+**Rejected.** The shared chain's own integration job: it installs no companion plugins (#129).
+
+**Companion.** #170.
+
+## 2026-12-27 The jobs follow the runners of the shared chain (#170)
+
+**Decision.** The `checks` call sets `linux-only: false`, so each job runs on the systems the shared chain classifies it for: the Unit suite on Linux, Windows and macOS, the other jobs on Linux.
+
+**Why.** `UAMS-Web/uams-claude-skills#1387` sets one rule for each type of job in every public plugin. Unit tests use file paths and run commands, which differ between systems, and the plugins are developed on Windows and macOS. Until the chain moves the audit of the mutation annotations to Linux (`UAMS-Web/uams-ci-workflows#266`), that job runs on three systems as well.
+
+**Rejected.** `all-platform-jobs: pest`, which has to be edited in each plugin that turns on another job the chain runs on three systems.
+
+**Companion.** #170.

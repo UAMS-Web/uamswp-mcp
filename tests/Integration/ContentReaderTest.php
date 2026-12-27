@@ -150,6 +150,9 @@ final class ContentReaderTest extends IntegrationTestCase {
 	public function test_a_post_record(): void {
 		$author = self::factory()->user->create( array( 'role' => 'author', 'display_name' => 'Ann Author' ) );
 		$parent = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		// A multisite administrator has no unfiltered_html, so WordPress would drop the excerpt's
+		// script tags on save and leave read() nothing to strip. The base class restores the hooks.
+		kses_remove_filters();
 		$id     = self::factory()->post->create(
 			array(
 				'post_type'    => 'page',
