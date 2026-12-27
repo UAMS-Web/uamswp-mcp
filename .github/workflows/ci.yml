@@ -82,7 +82,7 @@ jobs:
       changed-tests-paths: tests/Unit tests/Support
 
   integration:
-    name: Integration (${{ matrix.mode }})
+    name: Integration (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
@@ -90,10 +90,16 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [single, multisite]
+        # `single` and `multisite` run the WordPress version wp-phpunit is locked to. `floor` runs the
+        # oldest versions the plugin header declares, `Requires at least` and `Requires PHP`
+        # (docs/DECISIONS.md, #169). It skips the root Composer setup, whose tools need PHP 8.4.
+        include:
+          - { name: single, multisite: '0', wordpress: locked, php: '8.4', root: 'true' }
+          - { name: multisite, multisite: '1', wordpress: locked, php: '8.4', root: 'true' }
+          - { name: floor, multisite: '0', wordpress: '6.9', php: '8.2', root: 'false' }
     # Read by tests/Integration/bootstrap.php and wp-tests-config.php; WP_MULTISITE is wp-phpunit's own switch.
     env:
-      WP_MULTISITE: ${{ matrix.mode == 'multisite' && '1' || '0' }}
+      WP_MULTISITE: ${{ matrix.multisite }}
       WP_TESTS_ABSPATH: /tmp/wordpress
       WP_TESTS_DB_NAME: wp_test
       WP_TESTS_DB_USER: root
@@ -107,16 +113,27 @@ jobs:
         options: --health-cmd="mysqladmin ping" --health-interval=10s --health-timeout=5s --health-retries=5
     steps:
       - uses: actions/checkout@v7
-      # PHP 8.4 and the locked root dependencies.
+      # The leg's PHP, and the locked root dependencies on every leg but the floor.
       - uses: ./.github/actions/setup
+        with:
+          php-version: ${{ matrix.php }}
+          root: ${{ matrix.root }}
       # The Integration suite's own Composer setup: Pest 3.8 on PHPUnit 11.5, wp-phpunit, the polyfills.
       - run: composer setup:integration
-      # WordPress core at the version wp-phpunit is locked to, so the test library matches the core it boots.
-      - run: |
-          version=$(php -r '$lock = json_decode(file_get_contents("tests/Integration/composer.lock"), true); foreach ($lock["packages-dev"] as $p) { if ($p["name"] === "wp-phpunit/wp-phpunit") { echo $p["version"]; } }')
+      # `locked` is the version wp-phpunit is locked to, so the test library matches the core it boots.
+      # The floor boots the older core with that same library. The last line fails the leg when the
+      # core or the PHP is not the one it names.
+      - name: Download WordPress
+        env:
+          WP_VERSION: ${{ matrix.wordpress }}
+          LEG_PHP: ${{ matrix.php }}
+        run: |
+          version=$WP_VERSION
+          if [ "$version" = locked ]; then version=$(php -r '$lock = json_decode(file_get_contents("tests/Integration/composer.lock"), true); foreach ($lock["packages-dev"] as $p) { if ($p["name"] === "wp-phpunit/wp-phpunit") { echo $p["version"]; } }'); fi
           test -n "$version"
           mkdir -p "$WP_TESTS_ABSPATH"
           curl -sSfL "https://wordpress.org/wordpress-$version.tar.gz" | tar -xz --strip-components=1 -C "$WP_TESTS_ABSPATH"
+          php -r 'require $argv[1]."/wp-includes/version.php"; echo "WordPress $wp_version on PHP ", PHP_VERSION, "\n"; exit($wp_version === $argv[2] && str_starts_with(PHP_VERSION, $argv[3].".") ? 0 : 1);' "$WP_TESTS_ABSPATH" "$version" "$LEG_PHP"
       # The plugin needs the MCP Adapter (public).
       - run: curl -sSfL -o /tmp/mcp-adapter.zip https://github.com/WordPress/mcp-adapter/releases/download/v0.6.1/mcp-adapter.zip && unzip -q /tmp/mcp-adapter.zip -d "$WP_TESTS_ABSPATH/wp-content/plugins"
       # ACF PRO and the companion plugins (#129), without the theme: its Genesis parent has no source

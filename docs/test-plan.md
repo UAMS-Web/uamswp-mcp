@@ -9,7 +9,7 @@
 | `tests/integration/AbilitiesRegisterTest` | WP 6.9+ | Registration, draft default, subscriber denied, publish needs confirm |
 | `tests/integration/ClinicalWriterTest` | ACF PRO + Find-a-Doc in `WP_PLUGIN_DIR` | Provider create through the writer derives full name, region, portal, and mirrors the location side |
 
-CI runs lint and unit on every push; integration runs against `latest` WordPress with MySQL. The clinical test skips in CI unless the two plugins are vendored into the test install (they are private; add them as a CI secret checkout when ready).
+CI runs lint and unit on every push; integration runs with MySQL on the WordPress version `wp-phpunit` is locked to, and on WordPress 6.9 with PHP 8.2. The clinical test skips in CI unless the two plugins are vendored into the test install (they are private; add them as a CI secret checkout when ready).
 
 ## Phase 0 gate (manual, staging)
 
