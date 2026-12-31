@@ -55,7 +55,7 @@ jobs:
   checks:
     # Budget kill-switch: see the RUN_REMOTE_CI note in the header.
     if: vars.RUN_REMOTE_CI != 'false'
-    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@f3297abb1ce229ec77feb315c2c70fee135fda77 # v0.39.6
+    uses: UAMS-Web/uams-ci-workflows/.github/workflows/ci.yml@59d20700b2dbb4b88d885f5b03cf9a3070f64a84 # v0.39.7
     with:
       # Every public plugin runs each job on the systems the chain classifies it for: the unit suite on
       # Linux, Windows and macOS, where the plugin is developed, and the rest on Linux
